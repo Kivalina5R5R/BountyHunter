@@ -90,6 +90,8 @@ namespace Fortal.Displays
         private float bob;
         // How long the page on show has been fully in; counts towards pageSeconds.
         private float pageTime;
+        // Set once the launcher turns a page itself: the pages then stop turning by themselves.
+        private bool heldByLauncher;
 
         private readonly LanguageFonts fonts = new LanguageFonts();
 
@@ -132,11 +134,28 @@ namespace Fortal.Displays
         // False from the moment it starts to drop away.
         public bool IsOpen => gameObject.activeInHierarchy && group != null && group.interactable;
 
+        // The page on show, counted from 1.
+        public int PageNumber => current + 1;
+
+        public int PageCount => pages.Length;
+
+        // Turns to this page (counted from 1) from the launcher's BACK / NEXT, and from then on the
+        // pages wait for it instead of turning by themselves. Ignored while closed or out of range.
+        public void GoToPage(int number)
+        {
+            int index = number - 1;
+            if (!gameObject.activeInHierarchy || index < 0 || index >= pages.Length) return;
+
+            heldByLauncher = true;
+            if (index != current) TurnTo(index);
+        }
+
         public void Open()
         {
             gameObject.SetActive(true);
             if (remote != null) remote.SetActive(true);
             current = 0;
+            heldByLauncher = false;
             ShowPage(current);
             PlacePage(0f, 0f);
             Play(PopUp());
@@ -190,7 +209,7 @@ namespace Fortal.Displays
         // The page turns by itself once it has been fully in for pageSeconds.
         private void CountPageTime()
         {
-            if (showing != null || turning != null || !group.interactable) return;
+            if (heldByLauncher || showing != null || turning != null || !group.interactable) return;
 
             pageTime += Time.unscaledDeltaTime;
             if (pageTime >= pageSeconds) Next();

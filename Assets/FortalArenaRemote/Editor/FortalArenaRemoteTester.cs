@@ -91,8 +91,26 @@ namespace Fortal.Arena.EditorTools
                     Send("settings " + JsonUtility.ToJson(new FortalArenaSettings.Message { master = master, music = music, sfx = sfx, mute = mute ? 1 : 0, brightness = brightness, quality = quality }));
             }
             EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Players, START, tutorial pages (kit 3.1 / 3.2)", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(!Application.isPlaying))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Send 2 players (tags 7, 8)")) Send("arena_players {\"list\":[{\"tag\":7,\"name\":\"ภูมิ\",\"id\":\"FTL-ABCD-EFGH\"},{\"tag\":8,\"name\":\"Mai\",\"id\":\"FTL-WXYZ-0001\"}]}");
+                    if (GUILayout.Button("Clear players")) Send("arena_players {\"list\":[]}");
+                }
+                if (GUILayout.Button("Press START (as the Launcher does after taking the credit)"))
+                    Send("press {\"id\":\"" + System.Guid.NewGuid().ToString("N").Substring(0, 12) + "\",\"key\":\"start\",\"label\":\"\"}");
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Tutorial page 1")) Send("tutorial {\"open\":true,\"page\":1}");
+                    if (GUILayout.Button("Tutorial page 2")) Send("tutorial {\"open\":true,\"page\":2}");
+                    if (GUILayout.Button("Tutorial page 3")) Send("tutorial {\"open\":true,\"page\":3}");
+                }
+            }
+            EditorGUILayout.Space();
             EditorGUILayout.LabelField("What the game reports (every 2 s and on every change):", EditorStyles.boldLabel);
-            EditorGUILayout.SelectableLabel(report.Length > 0 ? report : "(nothing yet)", EditorStyles.wordWrappedLabel, GUILayout.Height(90));
+            EditorGUILayout.SelectableLabel(report.Length > 0 ? report : "(nothing yet)", EditorStyles.wordWrappedLabel, GUILayout.Height(130));
         }
     }
 }

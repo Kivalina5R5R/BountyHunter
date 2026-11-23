@@ -2527,6 +2527,7 @@ MonoBehaviour:
   - {fileID: 7863449998416251380}
   rankFormat: NO. {0}
   scoreFormat: '{0}'
+  thaiFont: {fileID: 12800000, guid: dc1e50503e3d44fc9355ea8dadb9ec1c, type: 3}
   entrance:
   - {fileID: 5584974339779755450}
   - {fileID: 3674038145491788006}

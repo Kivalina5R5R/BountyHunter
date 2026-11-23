@@ -446,6 +446,8 @@ MonoBehaviour:
   playerColor: {r: 1, g: 0.35, b: 0.3, a: 1}
   labelFormat: PLAYER {0}
   startingScore: 0
+  thaiFont: {fileID: 12800000, guid: dc1e50503e3d44fc9355ea8dadb9ec1c, type: 3}
+  longestName: 12
   countSeconds: 0.7
   maxCountSteps: 12
   stepRollSeconds: 0.09

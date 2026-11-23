@@ -76,7 +76,7 @@ namespace BountyHunter.Thieves
             {
                 if (entry == null || entry.Tag == null || !entry.Tag.InPlay) continue;
 
-                var standing = new ResultStanding(entry.Character, entry.Tag.Score);
+                var standing = new ResultStanding(entry.Character, entry.Tag.Score, entry.Tag.PlayerNumber, entry.Tag.CustomerName);
                 players[entry.Character] = entry.Tag.PlayerNumber;
                 // An insertion sort that keeps entry order among those it cannot tell apart.
                 int at = ranked.FindIndex(other => Compare(standing, other, players) < 0);

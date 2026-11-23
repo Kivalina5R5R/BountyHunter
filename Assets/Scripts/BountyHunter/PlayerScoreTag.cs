@@ -12,6 +12,8 @@ namespace BountyHunter.Thieves
     // number pops in the gain or loss colour (the same for every player) at the end.
     // While the dogs' pictures are away (the boss chase) the character's face shows before the name
     // (ShowFace), so everyone still knows whose tag it is.
+    // When the launcher knows the customer on this player's UWB tag, the tab shows their name
+    // instead (SetPlayerName, from ArenaPlayerNames).
     // Changes made in the Inspector show straight away, outside Play too.
     public sealed class PlayerScoreTag : MonoBehaviour
     {
@@ -22,6 +24,12 @@ namespace BountyHunter.Thieves
         // {0} is the player number.
         [SerializeField] private string labelFormat = "PLAYER {0}";
         [SerializeField, Min(0)] private int startingScore;
+
+        [Header("Customer name")]
+        // Draws a name with Thai letters (made into a dynamic TMP font over the label's own font).
+        [SerializeField] private Font thaiFont;
+        // A longer name is cut to this many letters and ends in "…".
+        [SerializeField, Min(2)] private int longestName = 12;
 
         [Header("Score change")]
         [SerializeField, Min(0.05f)] private float countSeconds = 0.7f;
@@ -61,9 +69,14 @@ namespace BountyHunter.Thieves
         private bool faceShown;
         // Set by PlaceBadgeOn: where the star goes for now instead of badgeSpot.
         private RectTransform badgePlace;
+        // The customer's name from the launcher, shown instead of labelFormat; "" when there is none.
+        private string playerName = "";
+        private CustomerNameFont nameFont;
 
         public int PlayerNumber => playerNumber;
         public int Score => currentScore;
+        // The customer's name on the tab (already cut short), or "" while it shows "PLAYER N".
+        public string CustomerName => playerName;
 
         // Raised in Play whenever SetScore changes the score.
         public event Action<PlayerScoreTag> ScoreChanged;
@@ -92,6 +105,18 @@ namespace BountyHunter.Thieves
         private void Awake()
         {
             currentScore = startingScore;
+            nameFont = new CustomerNameFont(label, thaiFont);
+            Refresh();
+        }
+
+        // Shows the customer's name (from the launcher) on the tab instead of "PLAYER N"; empty or
+        // null brings the number back. A long name is cut short to fit the tab.
+        public void SetPlayerName(string customerName)
+        {
+            string shown = CustomerNameFont.Shorten(customerName, longestName);
+            if (shown == playerName) return;
+
+            playerName = shown;
             Refresh();
         }
 
@@ -205,8 +230,9 @@ namespace BountyHunter.Thieves
         {
             if (label != null)
             {
-                label.text = string.Format(labelFormat, playerNumber);
+                label.text = playerName.Length > 0 ? playerName : string.Format(labelFormat, playerNumber);
                 label.color = playerColor;
+                nameFont?.Apply();
             }
 
             // A count in progress keeps the number it is showing.

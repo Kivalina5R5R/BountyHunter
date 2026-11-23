@@ -3330,6 +3330,7 @@ MonoBehaviour:
   - {x: -4.4, y: -1.65}
   - {x: 4.4, y: -1.65}
   simulationPlayerCount: 1
+  onlyLauncherPlayers: 1
   disableOfflinePlayersInSerial: 1
 --- !u!4 &594936651
 Transform:

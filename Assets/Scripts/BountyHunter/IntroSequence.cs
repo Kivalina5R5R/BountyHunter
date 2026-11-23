@@ -13,6 +13,9 @@ namespace BountyHunter.Thieves
     // the menu floor where the players pick their characters. Once every player has picked, a 3, 2, 1
     // counts down in the middle of the floor and the game starts (Enter or Space starts it at once).
     // The game wall, the hiding spots and the rounds wait until then. Turn Play Intro off to skip it.
+    // At the arena (WaitForStartPress) the dogs keep idling and the cards stay hidden until the
+    // launcher's START (after the players have paid); then the cards come out, the players pick and
+    // the floor counts down as usual. Enter / Space still start the game at once.
     // Console lines start with [IntroSequence].
     [DefaultExecutionOrder(-90)]
     public sealed class IntroSequence : MonoBehaviour
@@ -48,6 +51,10 @@ namespace BountyHunter.Thieves
         private Texture gameFloor;
         private float gameFloorAspect;
         private bool showing;
+        private bool waitForStartPress;
+        private bool startPressed;
+        // True once the dogs have got out of the car and are idling on the wall.
+        private bool wallIdling;
 
         private void Awake()
         {
@@ -100,7 +107,18 @@ namespace BountyHunter.Thieves
         private void RevealCards()
         {
             introShow.Idling -= RevealCards;
-            if (showing && characterSelect != null) characterSelect.Reveal();
+            wallIdling = true;
+            TryRevealCards();
+        }
+
+        // At the arena the dogs keep idling by the car until the launcher's START; only then do the
+        // character cards come out.
+        private void TryRevealCards()
+        {
+            if (!showing || !wallIdling || characterSelect == null) return;
+            if (waitForStartPress && !startPressed) return;
+
+            characterSelect.Reveal();
         }
 
         private void Update()
@@ -114,14 +132,35 @@ namespace BountyHunter.Thieves
             }
 
             // Counts down once everyone has picked; a newcomer who has not picked yet stops the count.
-            if (characterSelect == null || countdown == null) return;
+            if (characterSelect == null || countdown == null || IsWaitingForStart) return;
             bool ready = characterSelect.EveryoneChosen;
             if (ready && !countdown.Running) countdown.Begin(StartGame);
             else if (!ready && countdown.Running) countdown.Cancel();
         }
 
+        // From now on the character cards stay hidden, and the floor never counts down, until
+        // PressStart is called.
+        public void WaitForStartPress()
+        {
+            waitForStartPress = true;
+            if (countdown != null && countdown.Running) countdown.Cancel();
+        }
+
+        // The launcher's START (the players have paid): the cards come out once the dogs are idling,
+        // and the game starts after everyone has picked and the floor has counted down.
+        public void PressStart()
+        {
+            if (!showing || startPressed) return;
+
+            startPressed = true;
+            TryRevealCards();
+        }
+
         // True while the intro is on (until the game starts).
         public bool IsShowing => showing;
+
+        // True while the intro is on and still waiting for the launcher's START.
+        public bool IsWaitingForStart => showing && waitForStartPress && !startPressed;
 
         // Raised the moment the intro starts giving way to the game (as the fade to black begins).
         public event Action Leaving;

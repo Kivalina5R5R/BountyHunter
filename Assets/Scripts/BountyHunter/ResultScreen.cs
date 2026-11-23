@@ -79,6 +79,9 @@ namespace BountyHunter.Thieves
         [SerializeField] private Animator[] clappers;
         [SerializeField] private string rankFormat = "NO. {0}";
         [SerializeField] private string scoreFormat = "{0}";
+        // Draws a customer's name with Thai letters on a row (a row shows the player's name from the
+        // launcher when there is one, the character's name otherwise).
+        [SerializeField] private Font thaiFont;
 
         [Header("Entrance")]
         // Come in this order when the screen is shown (the rows slide in from the left and then count
@@ -99,6 +102,7 @@ namespace BountyHunter.Thieves
 
         private readonly Dictionary<RectTransform, Rest> rests = new Dictionary<RectTransform, Rest>();
         private readonly Dictionary<TMP_Text, int> shownScores = new Dictionary<TMP_Text, int>();
+        private readonly Dictionary<TMP_Text, CustomerNameFont> nameFonts = new Dictionary<TMP_Text, CustomerNameFont>();
         // Where the winner stands before its own winnerOffset.
         private Rest winnerSpot;
         // When each piece finished coming in; idle motion starts from then.
@@ -206,7 +210,11 @@ namespace BountyHunter.Thieves
         {
             Look look = LookOf(standing.Character);
             if (row.Rank != null) row.Rank.text = string.Format(rankFormat, place);
-            if (row.Name != null) row.Name.text = standing.Character.ToUpperInvariant();
+            if (row.Name != null)
+            {
+                row.Name.text = standing.PlayerName.Length > 0 ? standing.PlayerName : standing.Character.ToUpperInvariant();
+                NameFontOf(row.Name).Apply();
+            }
             if (row.Score != null) row.Score.text = string.Format(scoreFormat, 0);
             if (row.Face == null) return;
 
@@ -302,6 +310,18 @@ namespace BountyHunter.Thieves
 
         // Slides in from the left while it fades in, running a little past its place before settling,
         // and once there counts its score up. rank: the row's place in the standings (1 is the winner).
+        // Made once per row label, so it remembers the label's own font.
+        private CustomerNameFont NameFontOf(TMP_Text label)
+        {
+            if (!nameFonts.TryGetValue(label, out CustomerNameFont font))
+            {
+                font = new CustomerNameFont(label, thaiFont);
+                nameFonts[label] = font;
+            }
+
+            return font;
+        }
+
         private IEnumerator SlideIn(RectTransform piece, TMP_Text score, int rank, int points)
         {
             Vector2 rest = rests.TryGetValue(piece, out Rest place) ? place.Position : piece.anchoredPosition;

@@ -19,6 +19,10 @@ namespace Fortal.Arena
         public UnityEvent onOpenTutorial = new UnityEvent();
         public UnityEvent onCloseTutorial = new UnityEvent();
 
+        [Header("START on the launcher (kit 3.2)")]
+        [Tooltip("The game's own START button (a UI Button). The Launcher shows START while it is active and interactable, takes the players' credit, then clicks it. Empty: add START with code (FortalArenaButtons.AddStart).")]
+        public UnityEngine.UI.Button startButton;
+
         [Header("Language (only for a game with Thai and English)")]
         public bool supportsLanguage;
         public string currentLanguage = "th";
@@ -49,6 +53,9 @@ namespace Fortal.Arena
         // For Tutorial Root left empty: call these if the tutorial opens or ends by itself (a Skip button, the last page).
         public void MarkTutorialOpen() { open = true; }
         public void MarkTutorialClosed() { open = false; }
+        // The arena's flow: intro, then the tutorial by itself. Connect this to the end of the intro (a VideoPlayer's
+        // Loop Point Reached, a Timeline signal, an animation event).
+        public void OpenTutorialAfterIntro() { FortalArenaRemote.OpenTutorialAfterIntro(); }
         // For a language button inside the game, so the launcher's page follows it.
         public void MarkLanguage(string language) { currentLanguage = language; }
 
@@ -58,6 +65,9 @@ namespace Fortal.Arena
             FortalArenaRemote.CanOpenTutorial = Allowed;
             FortalArenaRemote.OpenTutorial = Open;
             FortalArenaRemote.CloseTutorial = Close;
+            if (startButton != null)
+                FortalArenaButtons.AddStart(() => startButton.onClick.Invoke(),
+                    () => startButton != null && startButton.gameObject.activeInHierarchy && startButton.IsInteractable());
             musicBase = BaseVolumes(musicSources, musicBase);
             sfxBase = BaseVolumes(sfxSources, sfxBase);
             FortalArenaSettings.Changed += ApplyVolumes;
@@ -72,6 +82,7 @@ namespace Fortal.Arena
         void OnDisable()
         {
             FortalArenaSettings.Changed -= ApplyVolumes;
+            if (startButton != null) FortalArenaButtons.Remove("start");
             FortalArenaRemote.IsTutorialOpen = FortalArenaRemote.CanOpenTutorial = null;
             FortalArenaRemote.OpenTutorial = FortalArenaRemote.CloseTutorial = null;
             FortalArenaRemote.GetLanguage = null;

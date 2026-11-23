@@ -1,0 +1,111 @@
+using System.Linq;
+using Fortal.Arena;
+using Fortal.Players;
+using UnityEngine;
+
+namespace BountyHunter.Thieves
+{
+    // Tells the Fortal launcher which UWB tag plays as Player 1, 2, ... and puts each paying
+    // customer's name (the launcher sends one per tag) on that player's tag on the wall; a player
+    // with no name keeps "PLAYER N". Checks twice a second, so tags joining and the tags being handed
+    // out at the start both show. It adds itself next to the player spawner as the scene loads.
+    // Console lines start with [ArenaPlayerNames].
+    public sealed class ArenaPlayerNames : MonoBehaviour
+    {
+        private const float CheckSeconds = 0.5f;
+
+        private UWBPlayerSpawner spawner;
+        private PlayerScoreTag[] scoreTags;
+        private int[] seats = new int[0];
+        private float nextCheck;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Install()
+        {
+            var playerSpawner = FindFirstObjectByType<UWBPlayerSpawner>(FindObjectsInactive.Include);
+            if (playerSpawner == null)
+            {
+                Debug.LogWarning("[ArenaPlayerNames] No player spawner: the launcher gets no players");
+                return;
+            }
+
+            if (!playerSpawner.TryGetComponent(out ArenaPlayerNames link)) link = playerSpawner.gameObject.AddComponent<ArenaPlayerNames>();
+            link.Connect(playerSpawner, FindObjectsByType<PlayerScoreTag>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+        }
+
+        private void Connect(UWBPlayerSpawner playerSpawner, PlayerScoreTag[] tags)
+        {
+            spawner = playerSpawner;
+            scoreTags = tags;
+            Debug.Log($"[ArenaPlayerNames] Launcher names go on {tags.Length} player tags", this);
+        }
+
+        private void OnEnable()
+        {
+            FortalArenaPlayers.Changed += OnLauncherListChanged;
+        }
+
+        private void OnDisable()
+        {
+            FortalArenaPlayers.Changed -= OnLauncherListChanged;
+        }
+
+        private void OnLauncherListChanged()
+        {
+            string list = string.Join(", ", FortalArenaPlayers.Players.Select(p => $"tag {p.tag} = {p.name}"));
+            Debug.Log($"[ArenaPlayerNames] Launcher list: {(list.Length > 0 ? list : "nobody")}", this);
+            WarnAboutUnknownSeats();
+            ShowNames();
+        }
+
+        // A seated tag the launcher's list does not have keeps "PLAYER N"; this says so, so a tag
+        // number picked wrong on the launcher page is easy to spot.
+        private void WarnAboutUnknownSeats()
+        {
+            if (FortalArenaPlayers.Players.Count == 0) return;
+
+            for (int slot = 0; slot < seats.Length; slot++)
+            {
+                if (seats[slot] <= 0 || FortalArenaPlayers.NameForTag(seats[slot]).Length > 0) continue;
+                Debug.LogWarning($"[ArenaPlayerNames] Player {slot + 1} carries tag {seats[slot]}, which is not on the launcher's list", this);
+            }
+        }
+
+        private void Update()
+        {
+            if (spawner == null || Time.unscaledTime < nextCheck) return;
+
+            nextCheck = Time.unscaledTime + CheckSeconds;
+            ReportSeats();
+            ShowNames();
+        }
+
+        // Slot 0 is Player 1; a player still without a tag sits empty (-1).
+        private void ReportSeats()
+        {
+            int[] now = new int[spawner.SpawnedPlayers.Count];
+            for (int slot = 0; slot < now.Length; slot++) now[slot] = TagOf(slot + 1);
+            if (now.SequenceEqual(seats)) return;
+
+            seats = now;
+            FortalArenaPlayers.SetSeats(seats);
+            Debug.Log($"[ArenaPlayerNames] Seats by player: {string.Join(", ", seats)}", this);
+            WarnAboutUnknownSeats();
+        }
+
+        private void ShowNames()
+        {
+            if (spawner == null || scoreTags == null) return;
+
+            foreach (PlayerScoreTag tag in scoreTags)
+            {
+                if (tag != null) tag.SetPlayerName(FortalArenaPlayers.NameForTag(TagOf(tag.PlayerNumber)));
+            }
+        }
+
+        private int TagOf(int playerId)
+        {
+            return spawner.TryGetPlayer(playerId, out UWBPlayerController player) ? player.TagId : UWBPlayerController.NoTag;
+        }
+    }
+}

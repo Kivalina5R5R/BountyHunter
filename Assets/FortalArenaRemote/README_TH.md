@@ -1,6 +1,6 @@
 # Fortal Arena Remote: ให้หน้าเว็บ Launcher คุมเกมได้
 
-**เวอร์ชัน 3.0 (2026-11-12)** · ใหม่: รับค่า **ตั้งค่าในเกม** (เสียง ความสว่าง คุณภาพภาพ) จากหน้าเว็บ ดูหัวข้อ "ตั้งค่าในเกม"
+**เวอร์ชัน 3.3 (2026-11-18)** · ใหม่ใน 3.3: **Arena Player Name** ป้ายชื่อผู้เล่นแบบไม่ต้องเขียนโค้ด · 3.2: **ปุ่ม START บน Launcher** (Launcher หักเครดิตผู้เล่นแล้วจึงสั่งกด START ในเกม), **Intro จบแล้วเปิด Tutorial เอง**, **โปรไฟล์ผู้เล่น** (ชื่อ + รหัส Fortal ID ตามเบอร์ tag UWB และคะแนนรายคน) และ **Tutorial หลายหน้า** เริ่มอ่านที่ `ARENA_FLOW_INTEGRATION_TH.md` · 3.0: ตั้งค่าในเกม (เสียง ความสว่าง คุณภาพภาพ)
 
 ชุดนี้ทำให้ปุ่ม **Tutorial**, **TH/EN** และหน้า **ADMIN > เกม > ตั้งค่าในเกม** บนหน้าเว็บ Fortal Launcher สั่งเกมของคุณได้ ส่วนการเปิด/ปิดตัวเกมไม่ต้องใช้ชุดนี้ แค่เพิ่มเกมในแอป Game Launcher ก็พอ
 
@@ -12,7 +12,7 @@
 ไม่ต้องตั้งค่า IP หรือพอร์ตในเกม และไม่ต้องเรียกใช้สคริปต์หลักเอง มันเริ่มทำงานพร้อมเกม ใช้แค่ package **Unity UI (uGUI)** ที่โปรเจกต์ส่วนใหญ่มีอยู่แล้ว (ใช้ทำชั้นปรับความสว่าง)
 
 ## ติดตั้ง
-1. ใน Unity เลือก **Assets > Import Package > Custom Package...** แล้วเลือก `FortalArenaRemote_3.0.unitypackage` (หรือคัดลอกโฟลเดอร์ `FortalArenaRemote` ไปไว้ใน `Assets/`) ถ้าเคยลงเวอร์ชันเก่า import ทับได้เลย
+1. ใน Unity เลือก **Assets > Import Package > Custom Package...** แล้วเลือก `FortalArenaRemote_3.3.unitypackage` (หรือคัดลอกโฟลเดอร์ `FortalArenaRemote` ไปไว้ใน `Assets/`) ถ้าเคยลงเวอร์ชันเก่า import ทับได้เลย
 2. ในฉากที่มี Tutorial สร้าง GameObject แล้ว Add Component **Fortal > Arena Remote Bridge**
 3. ตั้งค่าตามหัวข้อด้านล่าง แล้วลองด้วย Tester
 
@@ -82,6 +82,21 @@ sfxSource.PlayOneShot(clip, clipVolume * FortalArenaSettings.Sfx);
 - รายงานมี `"settings":{...}` ค่าตรงกับที่ส่ง
 
 **ข้อควรระวัง:** ถ้าเกมตั้ง `AudioListener.volume` เอง (เช่นปุ่มปิดเสียงในเกม) จะชนกับค่าเสียงรวมของหน้าเว็บ ให้ปุ่มในเกมเรียก `FortalArenaSettings.Set(new FortalArenaSettings.Message { mute = 1 })` แทน หน้าเว็บจะเห็นค่าเดียวกัน
+
+## ปุ่ม START และลำดับ Intro → Tutorial (ใหม่ใน 3.2)
+ดู `ARENA_FLOW_INTEGRATION_TH.md` สรุปสั้น ๆ:
+```csharp
+FortalArenaButtons.AddStart(StartRound, () => state == GameState.Menu);   // หรือลากปุ่มใส่ช่อง Start Button ของ Bridge
+FortalArenaRemote.OpenTutorialAfterIntro();                               // เรียกตอน Intro จบ
+```
+
+## โปรไฟล์ผู้เล่น และ Tutorial หลายหน้า (ใหม่ใน 3.1)
+ดูวิธีใช้เต็ม ๆ ใน `PLAYERS_INTEGRATION_TH.md` สรุปสั้น ๆ:
+```csharp
+string name = FortalArenaPlayers.NameForTag(tagId);              // ชื่อลูกค้าของ tag นี้ ("" = ไม่มี)
+FortalArenaPlayers.SetSeats(new[] { 7, 8 });                     // tag ของ P1, P2 (ไม่บังคับ)
+FortalArenaPlayers.ReportScores(new[] { 1820, 40 }, new[] { 0 }); // คะแนนตอนจบรอบ + ช่องที่ชนะ
+```
 
 ## ทดสอบ
 **ใน Editor ไม่ต้องลงอะไรเพิ่ม:** เปิด **Tools > Fortal > Arena Remote Tester** กด Play แล้วกดปุ่ม ถ้า Game Launcher เปิดอยู่บนเครื่องเดียวกัน ให้ปิดก่อน เพราะมันใช้พอร์ต 19780

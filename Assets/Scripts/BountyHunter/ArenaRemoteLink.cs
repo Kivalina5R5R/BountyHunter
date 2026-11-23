@@ -15,6 +15,7 @@ namespace BountyHunter.Thieves
     {
         private TutorialPopup tutorial;
         private IntroSequence intro;
+        private IntroShow introShow;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -41,11 +42,23 @@ namespace BountyHunter.Thieves
             tutorial = board;
             intro = introSequence;
             FortalArenaRemote.IsTutorialOpen = () => tutorial.IsOpen;
-            FortalArenaRemote.CanOpenTutorial = () => intro.IsShowing;
+            introShow = FindFirstObjectByType<IntroShow>(FindObjectsInactive.Include);
+            FortalArenaRemote.CanOpenTutorial = CanOpen;
             FortalArenaRemote.OpenTutorial = tutorial.Open;
             FortalArenaRemote.CloseTutorial = tutorial.Close;
+            // The launcher's BACK / NEXT turn the board's pages (kit 3.1).
+            FortalArenaRemote.GetTutorialPage = () => tutorial.PageNumber;
+            FortalArenaRemote.GetTutorialPageCount = () => tutorial.PageCount;
+            FortalArenaRemote.ShowTutorialPage = tutorial.GoToPage;
             intro.Leaving += tutorial.Close;
-            Debug.Log("[ArenaRemoteLink] The launcher can open the tutorial during the intro", this);
+            Debug.Log("[ArenaRemoteLink] The launcher can open the tutorial while the players pick their characters", this);
+        }
+
+        // Only while the players pick their characters: once the intro film has played (the dogs are
+        // idling) and until the game starts. It never opens by itself.
+        private bool CanOpen()
+        {
+            return intro.IsShowing && (introShow == null || introShow.IsIdling);
         }
 
         private void OnDestroy()
@@ -56,6 +69,9 @@ namespace BountyHunter.Thieves
             FortalArenaRemote.CanOpenTutorial = null;
             FortalArenaRemote.OpenTutorial = null;
             FortalArenaRemote.CloseTutorial = null;
+            FortalArenaRemote.GetTutorialPage = null;
+            FortalArenaRemote.GetTutorialPageCount = null;
+            FortalArenaRemote.ShowTutorialPage = null;
             intro.Leaving -= tutorial.Close;
         }
     }
