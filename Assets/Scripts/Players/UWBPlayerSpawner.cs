@@ -6,12 +6,17 @@ using UnityEngine;
 namespace Fortal.Players
 {
     // Spawns playerCount players, each with no UWB tag at first: a tag that connects goes to the
-    // first player still without one, whatever its number, first come first served, and stays with
-    // that player for the session. Once every player has a tag, any further tag is turned away.
-    // With Only Launcher Players on, a tag joins only when a customer logged in with it on the
-    // Fortal launcher; any other tag is ignored. A tag that has joined keeps its player for the
-    // session even if the launcher's list changes later; the launcher's START check stops anyone
-    // who has not paid.
+    // first player still without one, whatever its number, first come first served. Once every
+    // player has a tag, any further tag is turned away.
+    // With Only Launcher Players on, the Fortal launcher's list decides who plays, at any time
+    // (the Main Arena "players and tags" rules of 2026-12-01, the same as FoodIsekaiZ):
+    //   a tag with no customer name never plays, even when it is on the floor;
+    //   a customer moved to a spare hat keeps their player (number, character, score) under the new tag;
+    //   two customers swapping hats keep their players, and the names on the wall follow the tags;
+    //   before the round locks, a name taken off frees its player for the next listed tag;
+    //   once the round is locked its players stay, and a name taken off empties that player at once
+    //   (hidden like a lost signal); a newly listed tag fills an emptied player when it reaches the
+    //   floor, or waits for the next game when every player is held.
     public sealed class UWBPlayerSpawner : MonoBehaviour
     {
         public const int MaximumPlayers = 6;
@@ -57,6 +62,11 @@ namespace Fortal.Players
         private readonly HashSet<int> refusedTags = new HashSet<int>();
         // Tags kept out because the launcher does not list them, logged once each.
         private readonly HashSet<int> ignoredTags = new HashSet<int>();
+        // Listed tags that found no emptied player in the locked round, logged once each.
+        private readonly HashSet<int> waitingTags = new HashSet<int>();
+        // The launcher customer each player belongs to (their Fortal ID, or their name when they have
+        // none), keyed by PlayerId, so a customer handed a spare hat is found again under the new tag.
+        private readonly Dictionary<int, string> customerKeys = new Dictionary<int, string>();
         // Once the game has started, only these players may come online; null while anyone may join.
         private HashSet<int> roster;
         private UWBManager uwbManager;
@@ -93,23 +103,146 @@ namespace Fortal.Players
 
         private void OnEnable()
         {
-            FortalArenaPlayers.Changed += ignoredTags.Clear;
+            FortalArenaPlayers.Changed += OnLauncherListChanged;
         }
 
         private void OnDisable()
         {
-            FortalArenaPlayers.Changed -= ignoredTags.Clear;
+            FortalArenaPlayers.Changed -= OnLauncherListChanged;
         }
 
         private void Update()
         {
-            RefreshSerialPlayerPresence();
+            RefreshPlayerPresence();
         }
 
         // A tag may play only when a customer logged in with it on the launcher page.
         private bool IsLauncherPlayer(int tagId)
         {
-            return !onlyLauncherPlayers || FortalArenaPlayers.TryGetByTag(tagId, out _);
+            return !FollowsLauncher || FortalArenaPlayers.TryGetByTag(tagId, out _);
+        }
+
+        private bool FollowsLauncher => onlyLauncherPlayers && !standaloneSimulationMode;
+
+        // True when the player holds a tag that is on the launcher's list (any held tag with Only
+        // Launcher Players off). A round player whose name was taken off is false: its slot is empty.
+        public bool IsListedPlayer(UWBPlayerController player)
+        {
+            return player != null && player.TagId != UWBPlayerController.NoTag && IsLauncherPlayer(player.TagId);
+        }
+
+        // The customer a listed tag belongs to: their Fortal ID, or their name for a guest without
+        // one. Empty when the tag is not on the list.
+        private static string CustomerKey(int tagId)
+        {
+            if (!FortalArenaPlayers.TryGetByTag(tagId, out FortalArenaPlayers.Player customer)) return "";
+            return string.IsNullOrEmpty(customer.id) ? "name:" + customer.name : "id:" + customer.id;
+        }
+
+        private bool IsTagHeld(int tagId)
+        {
+            foreach (UWBPlayerController player in spawnedPlayers)
+                if (player != null && player.TagId == tagId) return true;
+            return false;
+        }
+
+        // The launcher sends the whole list again on every change. Each player is matched to it:
+        // a still-listed tag keeps its player (whoever's name it now carries, so swapped hats swap
+        // names), a customer on a new tag moves their player to that tag, and a name taken off frees
+        // the player before the round or empties it during the round.
+        private void OnLauncherListChanged()
+        {
+            ignoredTags.Clear();
+            refusedTags.Clear();
+            waitingTags.Clear();
+            if (!FollowsLauncher) return;
+
+            foreach (UWBPlayerController player in spawnedPlayers)
+            {
+                if (player == null || player.TagId == UWBPlayerController.NoTag) continue;
+                if (IsLauncherPlayer(player.TagId))
+                {
+                    customerKeys[player.PlayerId] = CustomerKey(player.TagId);
+                    continue;
+                }
+
+                // Players left out of the locked round stay hidden until the next game.
+                if (roster != null && !roster.Contains(player.PlayerId)) continue;
+
+                if (TryFindNewTagOfCustomer(player, out int newTag))
+                {
+                    MoveToTag(player, newTag, "the same customer now wears this tag");
+                    continue;
+                }
+
+                if (roster == null)
+                {
+                    ReleaseTag(player);
+                    continue;
+                }
+
+                // The old tag stays on the player, so listing that tag again brings the player back.
+                Debug.Log($"[UWBPlayerSpawner] Player {player.PlayerId} (tag {player.TagId}) is off the launcher's list: the slot is empty", this);
+            }
+        }
+
+        // A player whose customer is still listed under a tag nobody holds yet.
+        private bool TryFindNewTagOfCustomer(UWBPlayerController player, out int newTag)
+        {
+            newTag = 0;
+            if (!customerKeys.TryGetValue(player.PlayerId, out string key) || key.Length == 0) return false;
+
+            foreach (FortalArenaPlayers.Player customer in FortalArenaPlayers.Players)
+            {
+                if (IsTagHeld(customer.tag) || CustomerKey(customer.tag) != key) continue;
+                newTag = customer.tag;
+                return true;
+            }
+
+            return false;
+        }
+
+        // The player keeps its number, character and score; only the tag it reads changes.
+        private void MoveToTag(UWBPlayerController player, int newTag, string reason)
+        {
+            int oldTag = player.TagId;
+            if (oldTag != UWBPlayerController.NoTag) uwbManager?.UnregisterTag(oldTag);
+            player.SetTagId(newTag);
+            uwbManager?.RegisterTag(newTag);
+            customerKeys[player.PlayerId] = CustomerKey(newTag);
+            Debug.Log($"[UWBPlayerSpawner] Player {player.PlayerId} moves from tag {oldTag} to tag {newTag}: {reason}", this);
+        }
+
+        // Before the round locks a player whose name is gone gives its tag back and waits for the
+        // next listed tag; the old tag, if listed again, joins like any new one.
+        private void ReleaseTag(UWBPlayerController player)
+        {
+            int tagId = player.TagId;
+            uwbManager?.UnregisterTag(tagId);
+            player.SetTagId(UWBPlayerController.NoTag);
+            customerKeys.Remove(player.PlayerId);
+            Debug.Log($"[UWBPlayerSpawner] Tag {tagId} left Player {player.PlayerId}: its name is off the launcher's list", this);
+        }
+
+        // During a locked round a newly listed tag takes the lowest round player whose name was taken
+        // off (or who never had a tag), or waits for the next game.
+        private void FillEmptySlot(int tagId)
+        {
+            UWBPlayerController empty = null;
+            foreach (UWBPlayerController player in spawnedPlayers)
+            {
+                if (player == null || !roster.Contains(player.PlayerId) || IsListedPlayer(player)) continue;
+                if (empty == null || player.PlayerId < empty.PlayerId) empty = player;
+            }
+
+            if (empty != null)
+            {
+                MoveToTag(empty, tagId, "it fills an empty slot");
+                return;
+            }
+
+            if (waitingTags.Add(tagId))
+                Debug.Log($"[UWBPlayerSpawner] Tag {tagId} waits for the next game: every player in this round is held", this);
         }
 
         // Says once per tag (again after the launcher's list changes) that a heard tag is kept out, with
@@ -148,9 +281,23 @@ namespace Fortal.Players
             if (tagId < 0 || refusedTags.Contains(tagId)) return;
 
             // Not refused for good: the tag is heard every frame, so it joins once the launcher lists it.
+            if (IsTagHeld(tagId)) return;
             if (!IsLauncherPlayer(tagId))
             {
                 LogIgnoredTag(tagId);
+                return;
+            }
+
+            if (roster != null)
+            {
+                if (FollowsLauncher)
+                {
+                    FillEmptySlot(tagId);
+                    return;
+                }
+
+                refusedTags.Add(tagId);
+                Debug.Log($"[UWBPlayerSpawner] Tag {tagId} turned away: the round has already started", this);
                 return;
             }
 
@@ -158,9 +305,11 @@ namespace Fortal.Players
             for (int i = 0; i < spawnedPlayers.Count; i++)
             {
                 UWBPlayerController player = spawnedPlayers[i];
-                if (player == null) continue;
-                if (player.TagId == tagId) return;
-                if (waiting == null && player.TagId == UWBPlayerController.NoTag) waiting = player;
+                if (player != null && player.TagId == UWBPlayerController.NoTag)
+                {
+                    waiting = player;
+                    break;
+                }
             }
 
             if (waiting == null)
@@ -172,6 +321,7 @@ namespace Fortal.Players
 
             waiting.SetTagId(tagId);
             uwbManager.RegisterTag(tagId);
+            customerKeys[waiting.PlayerId] = CustomerKey(tagId);
             Debug.Log($"[UWBPlayerSpawner] Tag {tagId} joins as Player {waiting.PlayerId}", this);
         }
 
@@ -256,12 +406,23 @@ namespace Fortal.Players
             }
 
             spawnedPlayers.Clear();
+            customerKeys.Clear();
             refusedTags.Clear();
+            waitingTags.Clear();
         }
 
-        private void RefreshSerialPlayerPresence()
+        // A player shows only while it is in the round (once it is locked), its tag is on the
+        // launcher's list, and, in Serial mode, its tag is heard. A slot emptied by the launcher
+        // therefore behaves like a lost signal: the player object hides and nothing waits for it.
+        private void RefreshPlayerPresence()
         {
-            if (standaloneSimulationMode || uwbManager == null || !disableOfflinePlayersInSerial || !uwbManager.IsSerialMode)
+            if (standaloneSimulationMode || uwbManager == null)
+            {
+                return;
+            }
+
+            bool serialPresence = disableOfflinePlayersInSerial && uwbManager.IsSerialMode;
+            if (!serialPresence && !FollowsLauncher)
             {
                 return;
             }
@@ -274,9 +435,10 @@ namespace Fortal.Players
                     continue;
                 }
 
-                bool online = uwbManager.IsTagOnline(player.TagId);
+                bool online = !serialPresence || uwbManager.IsTagOnline(player.TagId);
                 bool allowed = roster == null || roster.Contains(player.PlayerId);
-                bool show = online && allowed;
+                bool listed = !FollowsLauncher || IsListedPlayer(player);
+                bool show = online && allowed && listed;
                 if (player.gameObject.activeSelf != show)
                 {
                     player.gameObject.SetActive(show);

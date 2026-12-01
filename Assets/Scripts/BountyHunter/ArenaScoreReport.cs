@@ -57,7 +57,9 @@ namespace BountyHunter.Thieves
             var wins = new List<bool>();
             foreach (ResultStanding standing in standings)
             {
+                // A slot emptied on the launcher has nobody to credit, so it is left out.
                 if (!spawner.TryGetPlayer(standing.Player, out UWBPlayerController player) || player.TagId <= 0) continue;
+                if (!spawner.IsListedPlayer(player)) continue;
 
                 tags.Add(player.TagId);
                 scores.Add(standing.Score);

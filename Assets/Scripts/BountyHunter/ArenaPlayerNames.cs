@@ -80,11 +80,13 @@ namespace BountyHunter.Thieves
             ShowNames();
         }
 
-        // Slot 0 is Player 1; a player still without a tag sits empty (-1).
+        // Slot 0 is Player 1. Only a tag on the floor now counts: a player without a tag, off the
+        // launcher's list, out of the locked round or with a lost signal (all hidden) sits empty (-1),
+        // because the launcher refuses START while it sees a seated tag it has no name for.
         private void ReportSeats()
         {
             int[] now = new int[spawner.SpawnedPlayers.Count];
-            for (int slot = 0; slot < now.Length; slot++) now[slot] = TagOf(slot + 1);
+            for (int slot = 0; slot < now.Length; slot++) now[slot] = SeatedTagOf(slot + 1);
             if (now.SequenceEqual(seats)) return;
 
             seats = now;
@@ -101,6 +103,12 @@ namespace BountyHunter.Thieves
             {
                 if (tag != null) tag.SetPlayerName(FortalArenaPlayers.NameForTag(TagOf(tag.PlayerNumber)));
             }
+        }
+
+        private int SeatedTagOf(int playerId)
+        {
+            if (!spawner.TryGetPlayer(playerId, out UWBPlayerController player)) return UWBPlayerController.NoTag;
+            return player.gameObject.activeInHierarchy && spawner.IsListedPlayer(player) ? player.TagId : UWBPlayerController.NoTag;
         }
 
         private int TagOf(int playerId)
