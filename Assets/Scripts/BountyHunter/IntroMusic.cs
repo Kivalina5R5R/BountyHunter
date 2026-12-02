@@ -6,7 +6,7 @@ namespace BountyHunter.Thieves
 {
     // The intro screen's music. It starts once the patrol car has knocked the bin over and the bin
     // has landed (IntroBinCrash.Crashed plus startAfterCrashSeconds), and loops until the intro gives
-    // way to the game, when it fades out. P swaps between song and otherSong with a cross-fade, and
+    // way to the game, when it fades out. K swaps between song and otherSong with a cross-fade, and
     // swaps back on the next press; the choice is remembered (PlayerPrefs), in the editor and in a
     // build alike, so the intro starts with whichever song was last chosen. Console lines start with
     // [IntroMusic].
@@ -16,7 +16,7 @@ namespace BountyHunter.Thieves
 
         [SerializeField] private IntroSequence intro;
         [SerializeField] private IntroBinCrash binCrash;
-        // The intro's own music, and the one P swaps to.
+        // The intro's own music, and the one K swaps to.
         [SerializeField] private AudioClip song;
         [SerializeField] private AudioClip otherSong;
         // From the car hitting the bin until the music starts (the bin's flight and landing).
@@ -73,7 +73,7 @@ namespace BountyHunter.Thieves
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame) Swap();
+            if (Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame) Swap();
 
             for (int i = 0; i < sources.Length; i++)
             {

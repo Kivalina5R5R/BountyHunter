@@ -9,15 +9,12 @@ using Random = UnityEngine.Random;
 
 namespace BountyHunter.Thieves
 {
-    // What the lucky wheel can land on, in the order of its segments (clockwise from the top).
+    // What the lucky wheel can land on.
     public enum LuckyWheelResult
     {
         // extraSpots more hiding spots spring up for extraSpotSeconds, sparkling so they stand out
         // (ExtraSpotMark), then shrink away (good for the thieves).
         MoreHiding,
-        // The loudspeaker: more thieves join the round until mostThieves are wanted, and
-        // extraPassersBy more passers-by come in (none when a big group plays, BountyRounds.IsCrowd).
-        CallOut,
         // Every player on the floor gets a stun gun.
         StunGunsForAll,
         // The police cars drive from the left and right ends to the bottom and top (or back).
@@ -38,7 +35,6 @@ namespace BountyHunter.Thieves
         // The thieves and their hiding spots, and what lays the hiding spots out.
         [SerializeField] private ThiefSpawner thieves;
         [SerializeField] private BushScatter hidingSpots;
-        [SerializeField] private NpcCrowd passersBy;
         [SerializeField] private StunGuns stunGuns;
         [SerializeField] private PoliceCuffs cuffs;
         [SerializeField] private int stage = 3;
@@ -53,17 +49,14 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0f)] private float cooldownSeconds = 20f;
         [SerializeField, Min(0.5f)] private float spinSeconds = 2.5f;
         // How likely each result is, in LuckyWheelResult order.
-        [SerializeField] private float[] weights = { 1f, 1f, 1f, 1f };
+        [SerializeField] private float[] weights = { 1f, 1f, 1f };
         // Which segment of the wheel picture each result is on (0 centred at the top, then clockwise),
-        // in LuckyWheelResult order: the loudspeaker at the top, then the cars, the stun gun and the
-        // extra hiding spots.
-        [SerializeField] private int[] segments = { 3, 0, 2, 1 };
+        // in LuckyWheelResult order: the cars at the top, then the stun gun and the extra hiding spots.
+        [SerializeField] private int[] segments = { 2, 1, 0 };
 
         [Header("Results")]
         [SerializeField, Min(1)] private int extraSpots = 2;
         [SerializeField, Min(1f)] private float extraSpotSeconds = 20f;
-        [SerializeField, Min(1)] private int mostThieves = 5;
-        [SerializeField, Min(0)] private int extraPassersBy = 2;
 
         [Header("Look")]
         // The wheel with its result icons on its segments (Tools/MarketArt), the pointer over it while
@@ -75,7 +68,6 @@ namespace BountyHunter.Thieves
         [SerializeField] private Color[] resultColours =
         {
             new Color(0.76f, 0.7f, 0.29f, 1f),
-            new Color(0f, 0.72f, 1f, 1f),
             new Color(0.97f, 0.37f, 0.45f, 1f),
             new Color(0.35f, 0.92f, 0.7f, 1f),
         };
@@ -84,14 +76,12 @@ namespace BountyHunter.Thieves
         [SerializeField] private string[] resultTitles =
         {
             "MORE HIDING SPOTS",
-            "MORE THIEVES!",
             "STUN GUNS FOR ALL",
             "POLICE CARS MOVE",
         };
         [SerializeField] private string[] resultLines =
         {
             "Extra hiding boxes pop up for a while",
-            "More thieves and passers-by join the round",
             "Every player gets a stun gun",
             "The police cars drive to new spots",
         };
@@ -118,11 +108,19 @@ namespace BountyHunter.Thieves
         private readonly List<ExtraSpotMark> extraSpotMarks = new List<ExtraSpotMark>();
         private FloorSwitch waiting;
         private Coroutine comingBack;
+        private float spunAt = float.MinValue;
 
         // How far the box and its ring reach from its centre.
         private float Reach => Mathf.Max(radius, wheelWidth * 0.5f);
 
         private Vector3 Spot => new Vector3(spot.x, 0f, spot.y);
+
+        // The mystery box on the floor now; null while it is away.
+        public FloorSwitch Box => waiting;
+
+        // The wheel turning on the wall, and how far through its spin it is (0 to 1).
+        public float SpinProgress => Mathf.Clamp01((Time.time - spunAt) / spinSeconds);
+        public bool IsSpinning => wall != null && comingBack != null && SpinProgress < 1f;
 
         // A player set the wheel spinning and it landed on this.
         public event Action<UWBPlayerController, LuckyWheelResult> Landed;
@@ -169,6 +167,7 @@ namespace BountyHunter.Thieves
             tripped.Triggered -= OnTriggered;
             tripped.Vanish();
             waiting = null;
+            spunAt = Time.time;
 
             var result = (LuckyWheelResult)PickResult();
             int index = (int)result;
@@ -197,12 +196,6 @@ namespace BountyHunter.Thieves
             {
                 case LuckyWheelResult.MoreHiding:
                     AddHidingSpots();
-                    break;
-                case LuckyWheelResult.CallOut:
-                    if (rounds != null) rounds.CallOutThieves(mostThieves);
-                    // A big group already fills the floor with thieves, so no passers-by join them.
-                    bool crowd = rounds != null && rounds.IsCrowd;
-                    if (passersBy != null && !crowd) passersBy.CallOut(extraPassersBy);
                     break;
                 case LuckyWheelResult.StunGunsForAll:
                     ArmEveryone();

@@ -5,14 +5,16 @@ using Random = UnityEngine.Random;
 
 namespace BountyHunter.Thieves
 {
-    // The WANTED posters on the wall. Each round pins a random few up side by side, kept centred on
+    // The WANTED posters on the wall. Each stage pins a random few up side by side, kept centred on
     // where the posters sit in the scene, each with a slight random tilt and a fresh random bounty.
-    // More can be pinned up mid-round (AddPosters, the market's loudspeaker), up to mostShown; a row
-    // longer than fullSizeUpTo posters shrinks its posters and their spacing to fit the width that
-    // many take, and grows back as it gets shorter. One poster per thief while there are enough kinds
-    // of thief; past that a thief's poster may show twice (a spare copy is made for it at the start).
-    // A caught thief's poster is stamped and torn down and the rest close up, still centred. Posters
-    // with no thief tied to them are never picked.
+    // A caught thief's poster is stamped and torn down, its place in the row kept until a new poster
+    // goes up there (Replace) or the rest close up, still centred (CloseUp). More can be pinned up at
+    // the end (AddPosters), up to mostShown; a row longer than fullSizeUpTo posters shrinks its
+    // posters and their spacing to fit the width that many take, and grows back as it gets shorter.
+    // One poster per thief while there are enough kinds of thief; past that a thief's poster may show
+    // twice (spare copies are made at the start, enough to replace a whole row still being torn down).
+    // A thief just caught, or the last one put up, is not the next one up: another comes in between.
+    // Posters with no thief tied to them are never picked.
     public sealed class WantedBoard : MonoBehaviour
     {
         [SerializeField] private WantedPoster[] posters;
@@ -23,28 +25,31 @@ namespace BountyHunter.Thieves
         [SerializeField] private Vector2Int bountyRange = new Vector2Int(10, 15);
         // Gap between posters being pinned up, left to right.
         [SerializeField, Min(0f)] private float pinStagger = 0.22f;
-        // The row closes up once a torn-down poster is falling away.
-        [SerializeField, Min(0f)] private float closeUpDelay = 1.1f;
         // Most posters on the wall at once, and how many fit at full size.
         [SerializeField, Min(1)] private int mostShown = 5;
         [SerializeField, Min(1)] private int fullSizeUpTo = 3;
 
+        // The row from left to right, with the torn-down posters whose place is still kept.
         private readonly List<WantedPoster> shown = new List<WantedPoster>();
+        private readonly HashSet<WantedPoster> torn = new HashSet<WantedPoster>();
         private readonly Dictionary<WantedPoster, PosterMotion> motions = new Dictionary<WantedPoster, PosterMotion>();
+        // The thief on the last poster put up.
+        private ThiefController lastUp;
         private Vector2 centre;
         private float posterWidth;
         // The share of full size the row's posters and spacing have now.
         private float size = 1f;
 
-        public IReadOnlyList<WantedPoster> Shown => shown;
         // Gap between posters being pinned up, left to right.
         public float PinStagger => pinStagger;
-        public int MostShown => mostShown;
         // Posters put up: how many, the delay before the first and the time between them (for sounds).
         public event Action<int, float, float> PostersPutUp;
+        // CAUGHT stamped on a poster, and a poster coming off the board (for sounds).
+        public event Action PosterStamped;
+        public event Action PosterDropped;
 
-        // Takes the posters off the wall straight away, so the first round drops them in, and makes
-        // the spare copies needed to show mostShown posters.
+        // Takes the posters off the wall straight away, so the first stage drops them in, and makes
+        // the spare copies needed.
         private void Awake()
         {
             if (posters == null) return;
@@ -68,12 +73,13 @@ namespace BountyHunter.Thieves
             foreach (WantedPoster poster in all) Ready(poster);
         }
 
-        // Copies of the posters so more thieves than there are kinds can be wanted at once.
+        // Copies of the posters so more thieves than there are kinds can be wanted at once, with as
+        // many again for the ones just caught.
         private List<WantedPoster> Spares(List<WantedPoster> originals, int kinds)
         {
             var spares = new List<WantedPoster>();
             List<WantedPoster> withThief = originals.FindAll(poster => poster.Thief != null);
-            for (int i = 0; i < mostShown - kinds && withThief.Count > 0; i++)
+            for (int i = 0; i < mostShown * 2 - kinds && withThief.Count > 0; i++)
             {
                 WantedPoster original = withThief[i % withThief.Count];
                 WantedPoster spare = Instantiate(original, original.transform.parent);
@@ -90,6 +96,8 @@ namespace BountyHunter.Thieves
             if (motion == null) motion = poster.gameObject.AddComponent<PosterMotion>();
             motion.Initialize((RectTransform)transform, poster.Font);
             motion.HideNow();
+            motion.Stamped += () => PosterStamped?.Invoke();
+            motion.Dropping += () => PosterDropped?.Invoke();
             motions[poster] = motion;
             posterWidth = Mathf.Max(posterWidth, motion.FullWidth);
         }
@@ -103,8 +111,10 @@ namespace BountyHunter.Thieves
 
             foreach (WantedPoster poster in previous)
             {
-                if (!shown.Contains(poster)) motions[poster].TakeDown();
+                if (!shown.Contains(poster) && !torn.Contains(poster)) motions[poster].TakeDown();
             }
+
+            torn.Clear();
 
             Fit();
             for (int i = 0; i < shown.Count; i++)
@@ -128,7 +138,7 @@ namespace BountyHunter.Thieves
             int first = shown.Count;
             shown.AddRange(added);
             Fit();
-            for (int i = 0; i < first; i++) motions[shown[i]].SlideTo(Slot(i), 0f);
+            SlideToSlots(first);
 
             for (int i = 0; i < added.Count; i++)
             {
@@ -149,18 +159,52 @@ namespace BountyHunter.Thieves
         {
             foreach (PosterMotion motion in motions.Values) motion.HideNow();
             shown.Clear();
+            torn.Clear();
         }
 
-        // Stamps the caught thief's poster, tears it down and closes the row up around the centre.
+        // Stamps the caught thief's poster and tears it down; its place in the row is kept.
         public void MarkCaught(WantedPoster poster)
         {
-            if (!shown.Remove(poster)) return;
+            if (!shown.Contains(poster) || !torn.Add(poster)) return;
 
             motions[poster].Caught();
+        }
+
+        // Pins a new poster up in the place of a caught one and returns it; null when none is free.
+        public WantedPoster Replace(WantedPoster caught)
+        {
+            if (!torn.Contains(caught)) return null;
+
+            List<WantedPoster> picked = Pick(1, caught.Thief);
+            if (picked.Count == 0) return null;
+
+            WantedPoster next = picked[0];
+            int slot = shown.IndexOf(caught);
+            torn.Remove(caught);
+            shown[slot] = next;
             Fit();
-            for (int i = 0; i < shown.Count; i++)
+            next.SetBounty(Random.Range(bountyRange.x, bountyRange.y + 1));
+            motions[next].Appear(Slot(slot), Random.Range(-maxTiltDegrees, maxTiltDegrees), 0f);
+            PostersPutUp?.Invoke(1, 0f, pinStagger);
+            return next;
+        }
+
+        // Gives up a caught poster's place: the rest of the row closes up around the centre.
+        public void CloseUp(WantedPoster caught)
+        {
+            if (!torn.Remove(caught)) return;
+
+            shown.Remove(caught);
+            Fit();
+            SlideToSlots(shown.Count);
+        }
+
+        // Slides the first count posters of the row to their places; torn-down ones fall where they are.
+        private void SlideToSlots(int count)
+        {
+            for (int i = 0; i < count; i++)
             {
-                motions[shown[i]].SlideTo(Slot(i), closeUpDelay);
+                if (!torn.Contains(shown[i])) motions[shown[i]].SlideTo(Slot(i), 0f);
             }
         }
 
@@ -178,9 +222,9 @@ namespace BountyHunter.Thieves
             return new Vector2(centre.x + offset, centre.y);
         }
 
-        // Up to count posters not on the wall, at random: one per thief not wanted yet first, then
-        // the spare copies of thieves already up.
-        private List<WantedPoster> Pick(int count)
+        // Up to count posters not on the wall, at random: of the thieves on the fewest posters now, but
+        // never the one put up last nor justCaught (unless there is no other).
+        private List<WantedPoster> Pick(int count, ThiefController justCaught = null)
         {
             var picked = new List<WantedPoster>();
             var free = new List<WantedPoster>();
@@ -191,9 +235,13 @@ namespace BountyHunter.Thieves
 
             while (picked.Count < count && free.Count > 0)
             {
-                List<WantedPoster> fresh = free.FindAll(poster => !IsUp(poster.Thief, picked));
-                List<WantedPoster> from = fresh.Count > 0 ? fresh : free;
+                List<WantedPoster> others = free.FindAll(other => other.Thief != lastUp && other.Thief != justCaught);
+                if (others.Count == 0) others = free;
+                int fewest = int.MaxValue;
+                foreach (WantedPoster other in others) fewest = Mathf.Min(fewest, TimesUp(other.Thief, picked));
+                List<WantedPoster> from = others.FindAll(other => TimesUp(other.Thief, picked) == fewest);
                 WantedPoster poster = from[Random.Range(0, from.Count)];
+                lastUp = poster.Thief;
                 picked.Add(poster);
                 free.Remove(poster);
             }
@@ -201,10 +249,10 @@ namespace BountyHunter.Thieves
             return picked;
         }
 
-        // Whether a poster of this thief is on the wall or about to go up.
-        private bool IsUp(ThiefController thief, List<WantedPoster> picked)
+        // How many posters of this thief are on the wall or about to go up.
+        private int TimesUp(ThiefController thief, List<WantedPoster> picked)
         {
-            return shown.Exists(poster => poster.Thief == thief) || picked.Exists(poster => poster.Thief == thief);
+            return shown.FindAll(poster => poster.Thief == thief && !torn.Contains(poster)).Count + picked.FindAll(poster => poster.Thief == thief).Count;
         }
     }
 }

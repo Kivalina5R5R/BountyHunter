@@ -117,6 +117,10 @@ namespace BountyHunter.Thieves
 
         public bool Resting => Time.time < restUntil;
 
+        // How far a player standing on it has got (0 to 1), and whether one is standing on it now.
+        public float Progress => progress;
+        public bool IsHeld => someoneWasOn && !Resting && !Vanishing;
+
         // ringBack (may be null, for none) is drawn as it is; ringFill is tinted colour and revealed
         // round as it fills. The stars round it are drawn from sparkles (may be empty).
         public static FloorSwitch Create(Transform parent, string name, Vector3 at, Sprite propSprite, float propWidth, Sprite ringBack, Sprite ringFill,

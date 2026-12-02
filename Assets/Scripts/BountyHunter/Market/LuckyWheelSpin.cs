@@ -61,6 +61,7 @@ namespace BountyHunter.Thieves
         private Image glow;
         private float spinSeconds;
         private float endAngle;
+        private float segmentAngle;
         private float bornAt;
         private Action landed;
         private bool hasLanded;
@@ -87,8 +88,8 @@ namespace BountyHunter.Thieves
             spin.bornAt = Time.time;
             spin.wallHeight = wall.rect.height;
             // Turning the wheel by a segment's clockwise angle brings it to the top, under the pointer.
-            float segmentAngle = 360f / Mathf.Max(1, segmentCount);
-            spin.endAngle = Turns * 360f + segmentAngle * segment;
+            spin.segmentAngle = 360f / Mathf.Max(1, segmentCount);
+            spin.endAngle = Turns * 360f + spin.segmentAngle * segment;
 
             // size is the disc's; the picture is that much bigger again for the icons past its rim.
             float size = spin.wallHeight * WheelVsWall;
@@ -155,7 +156,7 @@ namespace BountyHunter.Thieves
             wheel.rectTransform.localScale = Vector3.one * (appear * shrink * (1f + thump));
             wheel.color = new Color(1f, 1f, 1f, wheelShown);
             // The pointer ticks as segments pass under it, less as the wheel slows.
-            float tick = spun < 1f ? 12f * (1f - spun) * Mathf.Sin(endAngle * turned / 90f * Mathf.PI * 2f) : 0f;
+            float tick = spun < 1f ? 12f * (1f - spun) * Mathf.Sin(endAngle * turned / segmentAngle * Mathf.PI * 2f) : 0f;
             pointer.rectTransform.localRotation = Quaternion.Euler(0f, 0f, tick);
             pointer.rectTransform.localScale = Vector3.one * (appear * shrink);
             pointer.color = new Color(1f, 1f, 1f, wheelShown);

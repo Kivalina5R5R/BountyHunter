@@ -918,12 +918,14 @@ MonoBehaviour:
   damageColor: {r: 1, g: 0.22, b: 0.16, a: 1}
   damageFont: {fileID: 11400000, guid: d4e98a79a56adb245b3f28d26d672faf, type: 2}
   damageMaterial: {fileID: 2100000, guid: ba7aada5ab4287b478f894e8210a4181, type: 2}
-  mostPosters: 3
+  thievesShort: 1
+  fewestThieves: 1
+  mostThieves: 5
   crowdPlayers: 5
-  crowdExtraPosters: 1
   postersAfterTitle: 0.2
   thiefAfterPoster: 0.5
-  nextRoundDelay: 1.8
+  newPosterDelay: 1.5
+  newThiefWithin: 3
   escapeRaiseSeconds: 10
   escapeRaise: 2
 --- !u!114 &156425236
@@ -1165,7 +1167,6 @@ MonoBehaviour:
   players: {fileID: 594936650}
   thieves: {fileID: 1226030214}
   hidingSpots: {fileID: 1849188211}
-  passersBy: {fileID: 1530458020}
   stunGuns: {fileID: 156425238}
   cuffs: {fileID: 156425241}
   stage: 3
@@ -1179,32 +1180,25 @@ MonoBehaviour:
   - 1
   - 1
   - 1
-  - 1
-  segments: 03000000000000000200000001000000
+  segments: 020000000100000000000000
   extraSpots: 2
   extraSpotSeconds: 20
-  mostThieves: 5
-  extraPassersBy: 2
   wheel: {fileID: 21300000, guid: 025eb10f0be325849acf283f96102556, type: 3}
   pointer: {fileID: 21300000, guid: 63d878339df732647b46599bc5c31da4, type: 3}
   resultIcons:
   - {fileID: 21300000, guid: 8ddec4b80dc23764699184bf743c1c0c, type: 3}
-  - {fileID: 21300000, guid: 4e4831c487db6c145924188fbb633bb8, type: 3}
   - {fileID: 21300000, guid: 63496c5ea84b8e24686ad9d0bf3b6ea3, type: 3}
   - {fileID: 21300000, guid: e4aa098bf8dee854f9196a9ed31c7821, type: 3}
   resultColours:
   - {r: 0.76, g: 0.7, b: 0.29, a: 1}
-  - {r: 0, g: 0.72, b: 1, a: 1}
   - {r: 0.97, g: 0.37, b: 0.45, a: 1}
   - {r: 0.35, g: 0.92, b: 0.7, a: 1}
   resultTitles:
   - MORE HIDING SPOTS
-  - MORE THIEVES!
   - STUN GUNS FOR ALL
   - POLICE CARS MOVE
   resultLines:
   - Extra hiding boxes pop up for a while
-  - More thieves and passers-by join the round
   - Every player gets a stun gun
   - The police cars drive to new spots
   font: {fileID: 11400000, guid: d4e98a79a56adb245b3f28d26d672faf, type: 2}
@@ -1290,17 +1284,18 @@ MonoBehaviour:
     - icon: {fileID: 21300000, guid: 2753fdab30f40b24b89256f45d5a76d8, type: 3}
       thai: "\u0E01\u0E31\u0E19\u200B\u0E1A\u0E2D\u0E2A\u200B\u0E44\u0E21\u0E48\u0E43\u0E2B\u0E49\u200B\u0E22\u0E37\u0E19\u200B\u0E1A\u0E19\u200B\u0E40\u0E1E\u0E0A\u0E23"
       english: Keep the boss off the diamond
-    - icon: {fileID: 21300000, guid: 396fbfe1cafe73b4f88077ce52977ba0, type: 3}
-      thai: "\u0E44\u0E1F\u0E14\u0E31\u0E1A\u200B\u0E41\u0E25\u0E49\u0E27 \u0E44\u0E1B\u200B\u0E22\u0E37\u0E19\u0E17\u0E35\u0E48\u200B\u0E2A\u0E27\u0E34\u0E15\u0E0A\u0E4C"
-      english: When the lights go out, stand on a switch
   - part: 5
     thaiHeading: "\u0E1A\u0E2D\u0E2A \u0E0A\u0E48\u0E27\u0E07 2: \u0E44\u0E25\u0E48\u0E25\u0E48\u0E32"
     englishHeading: 'BOSS PHASE 2: CHASE'
     lines:
     - icon: {fileID: 21300000, guid: d7ea31a89bc42454385952f618450959, type: 3}
-      thai: "\u0E41\u0E15\u0E30\u200B\u0E1A\u0E2D\u0E2A\u200B\u0E15\u0E31\u0E27\u0E08\u0E23\u0E34\u0E07\u200B\u0E43\u0E2B\u0E49\u200B\u0E04\u0E23\u0E1A
+      thai: "\u0E1A\u0E2D\u0E2A\u200B\u0E41\u0E22\u0E01\u0E23\u0E48\u0E32\u0E07 \u0E41\u0E15\u0E30\u200B\u0E15\u0E31\u0E27\u0E08\u0E23\u0E34\u0E07\u200B\u0E43\u0E2B\u0E49\u200B\u0E04\u0E23\u0E1A
         3 \u0E04\u0E23\u0E31\u0E49\u0E07"
-      english: Touch the real boss 3 times
+      english: 'The boss splits up: touch the real one, 3 times'
+    - icon: {fileID: 21300000, guid: 7939303dcc80ada45a1c449ef9b967e2, type: 3}
+      thai: "\u0E41\u0E15\u0E30\u0E1C\u0E34\u0E14\u200B\u0E42\u0E14\u0E19\u0E19\u0E49\u0E33
+        \u0E40\u0E2A\u0E35\u0E22 $5"
+      english: Touch a fake and it soaks you for $5
     - icon: {fileID: 21300000, guid: 7ad36b7f7d0d1524182c3c6c043fcda7, type: 3}
       thai: "\u0E2B\u0E25\u0E1A\u200B\u0E27\u0E07\u0E19\u0E49\u0E33\u200B\u0E02\u0E2D\u0E07\u200B\u0E1A\u0E2D\u0E2A"
       english: Dodge the boss's water circles
@@ -4701,6 +4696,7 @@ MonoBehaviour:
     Sneak: 0.7
     Disguised: 0.42
     BumpRadius: 0.6
+  phaseSeconds: 60
   arriveAfterSeconds: 1.5
   sneakSeenWithin: 1.8
   alwaysSeenNear: 1.2
@@ -4715,32 +4711,6 @@ MonoBehaviour:
   smokeWhenPlayerWithin: 2.5
   smokeRadius: 1.15
   smokeSeconds: 6
-  blackoutFirstAt: 16
-  blackoutSeconds: 8
-  blackoutEverySeconds: 26
-  darknessMaterial: {fileID: 2100000, guid: 0b727ebe560bc7c45875227dbe115f67, type: 2}
-  flashlightRadius: 0.9
-  flashlightLift: 0.35
-  lampRadius: 1.1
-  darkAlpha: 0.94
-  switchSpots:
-  - {x: -4.6, y: -1.75}
-  - {x: 4.6, y: 1.75}
-  switchRadius: 0.6
-  switchHoldSeconds: 1
-  bothSwitchesFromPlayers: 3
-  lightSwitch: {fileID: 21300000, guid: 396fbfe1cafe73b4f88077ce52977ba0, type: 3}
-  lightSwitchOn: {fileID: 21300000, guid: a49c0db941904b0eb6bbfcaa78e1f975, type: 3}
-  switchWidth: 0.55
-  sparkles:
-  - {fileID: 21300000, guid: 3f2248143131e3b4388c33c099bbebd3, type: 3}
-  - {fileID: 21300000, guid: 99ec6a525a12b144d93f22450bcfb1e6, type: 3}
-  hintBanner: {fileID: 21300000, guid: 2339ed22ba5447a19887ddc866c4e589, type: 3}
-  hintTitle: LIGHTS OUT!
-  hintOneSwitch: STAND ON A LIGHT SWITCH TO TURN THE LIGHTS BACK ON
-  hintBothSwitches: STAND ON BOTH LIGHT SWITCHES TO TURN THE LIGHTS BACK ON
-  hintOneMoreTitle: ONE MORE SWITCH!
-  hintOneMore: STAND ON THE OTHER LIGHT SWITCH
   laserPasses:
   - Upright: 1
     CrossSeconds: 5
@@ -6418,8 +6388,6 @@ MonoBehaviour:
   - {fileID: 879857161}
   - {fileID: 1095879387}
   - {fileID: 1445163099}
-  npcs: {fileID: 1530458020}
-  hidingSpots: {fileID: 1226030214}
   sounds: {fileID: 1554582273}
   dustSprites:
   - {fileID: 21300000, guid: c3e3ed3ccc806a543acf7d2467e87b07, type: 3}
@@ -6448,6 +6416,7 @@ MonoBehaviour:
   - {fileID: 581795886}
   - {fileID: 1129943457}
   - {fileID: 1435788368}
+  - {fileID: 6733175167243143968}
   switchOffDuringChase:
   - {fileID: 3902247188344845336}
   - {fileID: 354491130}
@@ -6512,18 +6481,6 @@ MonoBehaviour:
     frames: 90
     framesPerSecond: 15
     pivot: {x: 0.5318, y: 0.11}
-  capeWrap:
-    texture: {fileID: 2800000, guid: 8f6484f46721118438182be5d4220ff8, type: 3}
-    columns: 7
-    frames: 90
-    framesPerSecond: 15
-    pivot: {x: 0.4875, y: 0.05}
-  capeReveal:
-    texture: {fileID: 2800000, guid: d90cdf4afad2ed5408b6ed622c8bfdb2, type: 3}
-    columns: 6
-    frames: 30
-    framesPerSecond: 30
-    pivot: {x: 0.4861, y: 0.0607}
   boss:
     pixelsPerUnit: 340
     bodySortingOrder: 10
@@ -6540,23 +6497,11 @@ MonoBehaviour:
     passerClearance: 1.1
     passerGap: 0.6
     touchRadius: 0.6
-    warpMinDistance: 5
-    skillClearance: 1.5
-    huddleRadius: 2
-    shootEverySeconds: 7
-    disguiseWhenPlayerAt: {x: 1.3, y: 3}
-    disguiseEverySeconds: 10
-    hideReach: 3.5
-    hideClearance: 1.5
-    hideEverySeconds: 10
-    hideSeconds: 5
-    flushSeconds: 1
-    sneakOutSeconds: {x: 3, y: 5}
-    routeClearance: 0.9
     exitGraceSeconds: 1
-    catchWindowSeconds: 1
-    moveEverySeconds: {x: 8, y: 12}
-    actionGapSeconds: 1.5
+    routeClearance: 0.9
+    firstShotSeconds: {x: 3, y: 5}
+    shootEverySeconds: 7
+    huddleRadius: 2
     firingFrames: {x: 8, y: 25}
     releaseFrame: 17
     lowerGunFrames: {x: 55, y: 64}
@@ -6578,12 +6523,6 @@ MonoBehaviour:
     warpFromFrame: 34
     originCloudFrames: {x: 40, y: 52}
     originCloudFadeSeconds: 0.25
-    wrapFrames: {x: 10, y: 31}
-    revealFrames: {x: 72, y: 86}
-    revealPace: 0.8
-    changeSeconds: 0.6
-    disguiseSeconds: 8
-    disguiseSpeed: 0.6
     hat: {fileID: 21300000, guid: b87b3a11a52913f478fe20e4c641974d, type: 3}
     hatWidth: 0.32
     shimmerEverySeconds: 2.2
@@ -6591,11 +6530,16 @@ MonoBehaviour:
   areaMin: {x: -5.15, y: -2.3}
   areaMax: {x: 5.15, y: 2.3}
   entranceSeconds: 4.5
-  chaseSeconds: 85.5
+  chaseSeconds: 70
   outroSeconds: 2.5
   touchesToCatch: 3
   headingFormat: BOSS CHASE! {0}/{1}
   mostRunOffSeconds: 5
+  leastCountedPlayers: 2
+  fewestBodies: 3
+  mostBodies: 8
+  slowCopiesUpToPlayers: 2
+  slowCopyShare: 0.85
   catchReward: 30
   goodEndReward: 20
   shotFine: 5
@@ -6648,10 +6592,6 @@ MonoBehaviour:
   rainStrikeVolume: 0.65
   soaked: {fileID: 8300000, guid: 4d37dfd8049610148b923531a65bad6b, type: 3}
   soakedVolume: 0.7
-  cape: {fileID: 8300000, guid: 5786a714b280ad74399c592699ad0f62, type: 3}
-  disguised: {fileID: 8300000, guid: b6046409b027a3040b994c0bb2d2a211, type: 3}
-  reveal: {fileID: 8300000, guid: 9a42a75e0979a6f40a3f95fe052c0c63, type: 3}
-  capeVolume: 0.55
   hit: {fileID: 8300000, guid: 700a0a5cabe5493448dfc6ff510cf959, type: 3}
   hitVolume: 0.7
   coin: {fileID: 8300000, guid: 7ee80c6896f3ce046aac44f01165e390, type: 3}
@@ -8859,7 +8799,6 @@ MonoBehaviour:
   maxTiltDegrees: 4
   bountyRange: {x: 10, y: 15}
   pinStagger: 0.22
-  closeUpDelay: 1.1
   mostShown: 5
   fullSizeUpTo: 3
 --- !u!114 &1445163099 stripped
@@ -9327,6 +9266,7 @@ MonoBehaviour:
   staggerSeconds: 1.5
   arriveEverySeconds: 8
   mostOnFloor: 4
+  mostInCrowd: 3
   staySeconds: {x: 10, y: 15}
   mistakeBrawl:
     clouds:
@@ -9574,6 +9514,10 @@ GameObject:
   - component: {fileID: 1554582274}
   - component: {fileID: 1554582273}
   - component: {fileID: 1554582275}
+  - component: {fileID: 1554582279}
+  - component: {fileID: 1554582278}
+  - component: {fileID: 1554582277}
+  - component: {fileID: 1554582276}
   m_Layer: 0
   m_Name: Game Sfx
   m_TagString: Untagged
@@ -9688,6 +9632,127 @@ MonoBehaviour:
   applauseVolume: 0.85
   tickGapSeconds: 0.07
   tickTopPitch: 1.5
+--- !u!114 &1554582276
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1554582272}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7139f6201c62df408858de537533466, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BountyHunter.Thieves.WallSfx
+  posters: {fileID: 1435788370}
+  star: {fileID: 867269511}
+  bossBoard: {fileID: 621645247}
+  posterStamp: {fileID: 8300000, guid: 34d2a99ea97476e42b98bfb0fe115a35, type: 3}
+  posterStampVolume: 0.57
+  posterDrop: {fileID: 8300000, guid: 7756c1d8184198f48b422b4c11e1dc6a, type: 3}
+  posterDropVolume: 0.59
+  starFly: {fileID: 8300000, guid: cc0db7d593348134a8e4a3188c3b2b37, type: 3}
+  starFlyVolume: 0.48
+  starPinned: {fileID: 8300000, guid: ab0c6fd0c12b37b49b6e92bb64ce3e4b, type: 3}
+  starPinnedVolume: 0.51
+  bossCuffs: {fileID: 8300000, guid: 36a415e2de8d08b4e9673739aab24f1a, type: 3}
+  bossCuffsVolume: 0.7
+  sameSoundGapSeconds: 0.08
+  voiceCount: 4
+--- !u!114 &1554582277
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1554582272}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea7edbfe9bdb5ef46bd1a64c352b959b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BountyHunter.Thieves.VaultSfx
+  vault: {fileID: 863286019}
+  steal: {fileID: 8300000, guid: c13419dfd11d74c418dedea388b9c8fd, type: 3}
+  stealVolume: 0.68
+  stolen: {fileID: 8300000, guid: eb0717db7834cce4d811dc23e921ef7f, type: 3}
+  secured: {fileID: 8300000, guid: 752cb7da363f955449526b53fe60d30e, type: 3}
+  endVolume: 0.81
+  alarm: {fileID: 8300000, guid: 64fe7edb1d9b2a1438b2874c3730e8cc, type: 3}
+  alarmVolume: 0.46
+  hit: {fileID: 8300000, guid: 700a0a5cabe5493448dfc6ff510cf959, type: 3}
+  hitVolume: 0.7
+  coin: {fileID: 8300000, guid: 7ee80c6896f3ce046aac44f01165e390, type: 3}
+  coinVolume: 0.8
+  smoke: {fileID: 8300000, guid: eedd1adef41b85b46acb779790717d4d, type: 3}
+  smokeVolume: 0.6
+  appear: {fileID: 8300000, guid: 0a9e0ade0b9e05c4896a7701ff2d97b5, type: 3}
+  appearVolume: 0.6
+  sameSoundGapSeconds: 0.08
+  voiceCount: 5
+--- !u!114 &1554582278
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1554582272}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ed91c41d53c6ad4bab732dd456adb83, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BountyHunter.Thieves.StagePropSfx
+  tape: {fileID: 156425240}
+  wheel: {fileID: 156425242}
+  policeCuffs: {fileID: 156425241}
+  boxHold: {fileID: 8300000, guid: d6942797b1e17764fa2eb9c802a3d2e3, type: 3}
+  boxHoldVolume: 0.56
+  tapeSeal: {fileID: 8300000, guid: 13ec4688fe785b94caa3820083c830ae, type: 3}
+  tapeSealVolume: 0.53
+  wheelSpin: {fileID: 8300000, guid: 023ce964593160747b920aa331f0bae3, type: 3}
+  wheelSpinVolume: 0.79
+  wheelLand: {fileID: 8300000, guid: f1e38898f4a8df9488bae510c97c59f2, type: 3}
+  wheelLandVolume: 0.77
+  carsMove: {fileID: 8300000, guid: 2fb24a525e81fa046b942b9d2e94ee51, type: 3}
+  carsMoveVolume: 0.46
+  deliver: {fileID: 8300000, guid: 5174c9ef2b78c534dbe9a8839060bd9d, type: 3}
+  deliverSeveral: {fileID: 8300000, guid: 976e09a912254464ca0bf3e755b07875, type: 3}
+  deliverVolume: 0.65
+  cuffsShake: {fileID: 8300000, guid: afcea4881e099614a890826cad58bfc6, type: 3}
+  cuffsShakeVolume: 0.6
+  cuffsBreak: {fileID: 8300000, guid: 2631e1656d5de2c44a65b04aabcbb903, type: 3}
+  cuffsBreakVolume: 0.78
+  cuffsTakenOver: {fileID: 8300000, guid: de9f84ab527f7c74382cb7298ba9286a, type: 3}
+  cuffsTakenOverVolume: 0.87
+  sameSoundGapSeconds: 0.08
+  voiceCount: 5
+--- !u!114 &1554582279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1554582272}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb368afb7dcc5d64683ca47d03705ded, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BountyHunter.Thieves.StunGunSfx
+  guns: {fileID: 156425238}
+  pickups: {fileID: 156425237}
+  pickUp: {fileID: 8300000, guid: d8d2c94d30cff3745bc8ed88af9857bf, type: 3}
+  pickUpVolume: 0.54
+  lockOn: {fileID: 8300000, guid: 158880bf82b41c84abf59781fd32035e, type: 3}
+  lockOnVolume: 0.5
+  fire: {fileID: 8300000, guid: 4b0dfb63eb1772b4d8a66676229a3dd8, type: 3}
+  fireVolume: 0.55
+  hitThief: {fileID: 8300000, guid: ee006fc620119db4182a83abcb870920, type: 3}
+  hitThiefVolume: 0.64
+  hitPasserBy: {fileID: 8300000, guid: 65e098fd76530174ebe67714185d0c02, type: 3}
+  hitPasserByVolume: 0.75
+  snatched: {fileID: 8300000, guid: b2314db3aec0e614db655fde3afc2c56, type: 3}
+  snatchedVolume: 0.45
+  sameSoundGapSeconds: 0.08
+  voiceCount: 4
 --- !u!1 &1559666629
 GameObject:
   m_ObjectHideFlags: 0

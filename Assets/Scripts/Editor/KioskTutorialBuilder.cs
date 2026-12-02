@@ -371,21 +371,27 @@ namespace Fortal.Editor
             picture.raycastTarget = false;
             AddShadow(pictureRect.gameObject, new Vector2(4f, -5f));
 
-            RectTransform step = Label("Step", page, "", 30, HeaderColour, new Vector2(230f, 88f), new Vector2(640f, 40f));
-            RectTransform title = Label("Title", page, "", 78, Color.white, new Vector2(230f, 32f), new Vector2(640f, 84f));
-            title.GetComponent<TextMeshProUGUI>().characterSpacing = 2f;
-            RectTransform body = Label("Body", page, "", 36, MessageColour, new Vector2(230f, -62f), new Vector2(640f, 110f));
+            RectTransform step = Label("Step", page, "", 30, HeaderColour, new Vector2(220f, 88f), new Vector2(600f, 40f));
+            RectTransform title = Label("Title", page, "", 78, Color.white, new Vector2(220f, 32f), new Vector2(600f, 84f));
+            // Titles stay on one line and shrink to fit (Thai titles run wider than the English).
+            var titleText = title.GetComponent<TextMeshProUGUI>();
+            titleText.characterSpacing = 2f;
+            titleText.textWrappingMode = TextWrappingModes.NoWrap;
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMin = 36f;
+            titleText.fontSizeMax = 78f;
+            RectTransform body = Label("Body", page, "", 36, MessageColour, new Vector2(220f, -62f), new Vector2(600f, 100f));
             // Longer words shrink to fit rather than spill out of the board.
             var bodyText = body.GetComponent<TextMeshProUGUI>();
             bodyText.enableAutoSizing = true;
-            bodyText.fontSizeMin = 24f;
+            bodyText.fontSizeMin = 20f;
             bodyText.fontSizeMax = 36f;
             bodyText.characterSpacing = 1f;
             bodyText.lineSpacing = 8f;
 
             RectTransform dotRow = Rect("Dots", board);
             dotRow.sizeDelta = new Vector2(400f, 20f);
-            dotRow.anchoredPosition = new Vector2(230f, -152f);
+            dotRow.anchoredPosition = new Vector2(220f, -162f);
             var layout = dotRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.spacing = 16f;
             layout.childAlignment = TextAnchor.MiddleCenter;

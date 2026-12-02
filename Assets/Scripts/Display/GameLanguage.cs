@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Fortal.Displays
 {
     // The one language the game's words are shown in, English or Thai: set by the kiosk's TH/EN
-    // button (the Fortal launcher's UDP "language" command, through ArenaRemoteLink) or B on the
+    // button (the Fortal launcher's UDP "language" command, through ArenaRemoteLink) or T on the
     // keyboard, and read back by the launcher. Everything that shows words in both languages
     // (WallTutorial, TutorialPopup, TutorialRemote) listens to Changed and swaps its lines in place.
     // Console lines start with [GameLanguage].
@@ -29,7 +29,7 @@ namespace Fortal.Displays
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            // The game always opens in English; only the kiosk's TH/EN (or B) switches it to Thai,
+            // The game always opens in English; only the kiosk's TH/EN (or T) switches it to Thai,
             // and nothing is remembered between runs.
             IsThai = false;
             Changed = null;

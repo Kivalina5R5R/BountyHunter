@@ -103,6 +103,11 @@ namespace BountyHunter.Thieves
 
         // A player cuffed a thief.
         public event Action<ThiefController, UWBPlayerController> ThiefCuffed;
+        // A player cut in and took a cuffed thief over, a cuffed thief broke free, and the cars set
+        // off for their other spots.
+        public event Action<ThiefController, UWBPlayerController> TakenOver;
+        public event Action<ThiefController> BrokeFree;
+        public event Action CarsMoving;
         // A player handed thieves over at a police car (which ones).
         public event Action<UWBPlayerController, IReadOnlyList<ThiefController>> Delivered;
         // The stage's clock ran out while a player was still leading these thieves.
@@ -154,6 +159,22 @@ namespace BountyHunter.Thieves
         private void OnThiefSpawned(ThiefController thief)
         {
             if (inUse) thief.UseCuffs(this);
+        }
+
+        // How far into its last warnSeconds the cuffed thief nearest to breaking free is (0 to 1);
+        // false when none is in them.
+        public bool TryGetWarning(out float progress)
+        {
+            progress = 0f;
+            if (!inUse || warnSeconds <= 0f) return false;
+
+            foreach (Cuffed cuffed in led)
+            {
+                float left = escortSeconds - (Time.time - cuffed.Since);
+                progress = Mathf.Max(progress, Mathf.Clamp01(1f - left / warnSeconds));
+            }
+
+            return progress > 0f;
         }
 
         public bool TryCuff(ThiefController thief, float reach)
@@ -232,7 +253,7 @@ namespace BountyHunter.Thieves
                     cuffed.Since = Time.time;
                     cuffed.TakenOver = true;
                     CuffBurst.Play(cuffed.Thief.transform.position, burstWidth, burstColour, transform);
-                    ThiefCuffed?.Invoke(cuffed.Thief, player);
+                    TakenOver?.Invoke(cuffed.Thief, player);
                     // Last in the new leader's line.
                     led.RemoveAt(i);
                     led.Add(cuffed);
@@ -324,7 +345,10 @@ namespace BountyHunter.Thieves
         {
             ThiefController thief = led[index].Thief;
             Drop(index);
-            if (thief != null) thief.BreakFree(threat);
+            if (thief == null) return;
+
+            thief.BreakFree(threat);
+            BrokeFree?.Invoke(thief);
         }
 
         // Takes the handcuffs away and forgets the thief.
@@ -454,6 +478,7 @@ namespace BountyHunter.Thieves
                 KeepBushesOff(Spot(i));
             }
 
+            CarsMoving?.Invoke();
             string where = onEnds ? "top and bottom" : "left and right";
             Debug.Log($"[PoliceCuffs] The police cars drive to the {where}", this);
         }

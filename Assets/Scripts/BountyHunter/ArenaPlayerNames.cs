@@ -66,7 +66,7 @@ namespace BountyHunter.Thieves
 
             for (int slot = 0; slot < seats.Length; slot++)
             {
-                if (seats[slot] <= 0 || FortalArenaPlayers.NameForTag(seats[slot]).Length > 0) continue;
+                if (seats[slot] <= 0 || FortalArenaPlayers.TryGetByTag(seats[slot], out _)) continue;
                 Debug.LogWarning($"[ArenaPlayerNames] Player {slot + 1} carries tag {seats[slot]}, which is not on the launcher's list", this);
             }
         }
@@ -101,8 +101,17 @@ namespace BountyHunter.Thieves
 
             foreach (PlayerScoreTag tag in scoreTags)
             {
-                if (tag != null) tag.SetPlayerName(FortalArenaPlayers.NameForTag(TagOf(tag.PlayerNumber)));
+                if (tag != null) tag.SetPlayerName(ShownNameOf(tag.PlayerNumber));
             }
+        }
+
+        // "" when the player has no customer. An emoji-only name reads "Player1", "Player2", ... here too
+        // while the player's signal is lost and the seat is therefore empty.
+        private string ShownNameOf(int playerId)
+        {
+            int tagId = TagOf(playerId);
+            if (!FortalArenaPlayers.TryGetByTag(tagId, out _)) return "";
+            return FortalArenaPlayers.LabelForTag(tagId, "Player" + playerId);
         }
 
         private int SeatedTagOf(int playerId)

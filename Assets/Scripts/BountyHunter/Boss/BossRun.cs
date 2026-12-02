@@ -14,7 +14,6 @@ namespace BountyHunter.Thieves
     {
         private const float TurnRadiansPerSecond = 6f;
         private const float StrollShare = 0.6f;
-        private const float ProgressSeconds = 0.75f;
         // The fan of ways out it weighs, and how far ahead it looks along each.
         private const int Ways = 16;
         private const float LookAhead = 1.2f;
@@ -24,55 +23,30 @@ namespace BountyHunter.Thieves
 
         private readonly List<Vector3> playerPositions = new List<Vector3>();
         private readonly BossBody body;
+        // The boss's run speed, or a share of it.
+        private readonly float runSpeed;
         private Vector3 strollTarget;
         private float runTime;
         private float speed;
         private float lastAlarmAt = float.MinValue;
         private Vector3 committed;
         private float commitUntil;
-        private float blockedFor;
-        private Vector3 progressOrigin;
-        private float progressTime;
-        private float expectedProgress;
-        private bool circling;
-        private float escapeUntil;
 
-        public BossRun(BossBody body)
+        public BossRun(BossBody body, float runShare)
         {
             this.body = body;
+            runSpeed = body.Settings.RunSpeed * runShare;
         }
 
         public bool Touchable => true;
-        public bool CountsTouches => true;
-        // The controller can choose another action when even the alternate escape cannot move it.
-        public bool IsBlocked => Time.time >= escapeUntil && (blockedFor > 0f || circling);
 
-        public void Begin(float escapeSeconds = 0f, bool animateWalk = true)
+        public void Begin()
         {
-            escapeUntil = Time.time + escapeSeconds;
-            if (escapeSeconds > 0f)
-            {
-                body.Players.GetAll(playerPositions);
-                body.Heading = BestWayOut(body.Position);
-                speed = body.Settings.RunSpeed;
-                lastAlarmAt = Time.time;
-            }
-            if (animateWalk) body.PlayWalk();
+            body.PlayWalk();
             commitUntil = 0f;
-            blockedFor = 0f;
-            progressOrigin = body.Position;
-            progressTime = 0f;
-            expectedProgress = 0f;
-            circling = false;
         }
 
         public bool Tick()
-        {
-            return Tick(true);
-        }
-
-        // A disguised boss uses the same escape movement while its disguise animates separately.
-        public bool Tick(bool animateWalk)
         {
             BossSettings settings = body.Settings;
             Vector3 position = body.Position;
@@ -89,7 +63,7 @@ namespace BountyHunter.Thieves
             Vector3 heading = Vector3.RotateTowards(body.Heading, wanted.normalized, TurnRadiansPerSecond * Time.deltaTime, 0f);
             body.Heading = heading;
 
-            float wantedSpeed = fleeing ? settings.RunSpeed : settings.RunSpeed * StrollShare;
+            float wantedSpeed = fleeing ? runSpeed : runSpeed * StrollShare;
             speed = Mathf.MoveTowards(speed, wantedSpeed, settings.Acceleration * (fleeing ? 3f : 1f) * Time.deltaTime);
             runTime += Time.deltaTime;
             float wave = 2f * Mathf.PI / settings.WobbleSeconds;
@@ -97,31 +71,12 @@ namespace BountyHunter.Thieves
             // Sways less the slower it goes, so a stroll does not zigzag wider than it moves on.
             float sway = settings.Wobble * wave * Mathf.Cos(runTime * wave) * speed / settings.RunSpeed;
             Vector3 velocity = heading * speed + side * sway;
-            bool avoidPlayers = Time.time >= escapeUntil;
-            body.Step(velocity, avoidPlayers);
-            if (Time.deltaTime > 0f && (body.Position - position).sqrMagnitude < 0.00000001f)
-            {
-                // A blocked turn or sway must not keep it pushing into the same player after hiding.
-                TryEscapeStep(position, avoidPlayers);
-            }
+            body.Step(velocity);
+            // A blocked turn or sway must not keep it pushing into the same player.
+            if (Time.deltaTime > 0f && (body.Position - position).sqrMagnitude < 0.00000001f) TryEscapeStep(position);
 
             body.FaceWhereMoving();
-            float movedSpeed = Time.deltaTime > 0f ? BossBody.FlatDistance(position, body.Position) / Time.deltaTime : 0f;
-            if (Time.deltaTime > 0f)
-            {
-                blockedFor = speed > 0.05f && movedSpeed < speed * 0.1f ? blockedFor + Time.deltaTime : 0f;
-                progressTime += Time.deltaTime;
-                expectedProgress += speed * Time.deltaTime;
-                if (progressTime >= ProgressSeconds)
-                {
-                    // Moving back and forth against the edge is still a failed escape.
-                    circling = expectedProgress > 0.05f && BossBody.FlatDistance(progressOrigin, body.Position) < expectedProgress * 0.25f;
-                    progressOrigin = body.Position;
-                    progressTime = 0f;
-                    expectedProgress = 0f;
-                }
-            }
-            if (animateWalk) body.PaceWalk(movedSpeed);
+            body.PaceWalk(Time.deltaTime > 0f ? BossBody.FlatDistance(position, body.Position) / Time.deltaTime : 0f);
             return true;
         }
 
@@ -130,14 +85,14 @@ namespace BountyHunter.Thieves
         }
 
         // Test actual steps too: a good distant destination may still have a blocked first step.
-        private void TryEscapeStep(Vector3 position, bool avoidPlayers)
+        private void TryEscapeStep(Vector3 position)
         {
             Vector3 preferred = BestWayOut(position);
             for (int i = 0; i < Ways; i++)
             {
                 int offset = i % 2 == 0 ? -i / 2 : (i + 1) / 2;
                 Vector3 way = Quaternion.Euler(0f, offset * 360f / Ways, 0f) * preferred;
-                body.Step(way * speed, avoidPlayers);
+                body.Step(way * speed);
                 if (BossBody.FlatDistance(position, body.Position) <= 0f) continue;
                 committed = way;
                 commitUntil = Time.time + body.Settings.CommitSeconds;

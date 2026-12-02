@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BountyHunter.Thieves
 {
     // Clears the stage's wall for a boss phase and puts it back after: the stage's wall pieces are put
-    // away (the board, the posters, the dogs' pictures; the clock and the score tags stay), parts that
+    // away (the board, the posters, the police car's light, the dogs' pictures; the clock and the score tags stay), parts that
     // must stay but go quiet are switched off (a dog's own picture, whose score tag is a child of it),
     // and with the dogs' pictures away the score tags move to their spots on the Boss Wall
     // (BossScoreTagSpots), taking each spot's place and size and its spot for the leader's star,

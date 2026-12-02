@@ -5,14 +5,13 @@ using UnityEngine;
 namespace BountyHunter.Thieves.EditorTools
 {
     // Once per machine, when the editor loads: the open scene's play times move to the ones asked for
-    // after playtesting. The boss chase's clock reads 1:30 (4.5 s entrance + 85.5 s chase, it was 62).
+    // after playtesting.
     // The security camera mini game lasts 40 seconds without its fades: 3 s of opening words, a clip
     // of 7 hops (about 8.4 s), 18 s to pick a bin, the reveal and cheer, and 4 s of closing words.
     // Only a value still at an old number changes; one set by hand stays. Save the scene afterwards.
     [InitializeOnLoad]
     public static class PlayTimeUpdate
     {
-        private const string BossKey = "BountyHunter.PlayTimes.v1";
         private const string CctvKey = "BountyHunter.PlayTimes.Cctv40.v2";
 
         static PlayTimeUpdate()
@@ -23,18 +22,6 @@ namespace BountyHunter.Thieves.EditorTools
         private static void UpdateOnce()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-
-            var boss = Object.FindFirstObjectByType<BossChase>(FindObjectsInactive.Include);
-            if (boss != null && !EditorPrefs.GetBool(BossKey, false))
-            {
-                if (Move(boss, ("chaseSeconds", new[] { 62f }, 85.5f)))
-                {
-                    EditorSceneManager.MarkSceneDirty(boss.gameObject.scene);
-                    Debug.Log("[PlayTimeUpdate] The boss chase's clock reads 1:30; save the scene to keep it.");
-                }
-
-                EditorPrefs.SetBool(BossKey, true);
-            }
 
             var cctv = Object.FindFirstObjectByType<CctvPuzzle>(FindObjectsInactive.Include);
             if (cctv != null && !EditorPrefs.GetBool(CctvKey, false))

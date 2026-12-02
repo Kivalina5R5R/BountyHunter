@@ -32,7 +32,7 @@ namespace BountyHunter.Thieves.EditorTools
         // In LuckyWheelResult order.
         private static readonly string[] ResultIcons =
         {
-            Art + "LuckyIconMoreHiding.png", Art + "LuckyIconCallOut.png", Art + "LuckyIconStunGuns.png", Art + "LuckyIconCarsMove.png",
+            Art + "LuckyIconMoreHiding.png", Art + "LuckyIconStunGuns.png", Art + "LuckyIconCarsMove.png",
         };
         private static readonly string[] Sparkles = { "Assets/ART/Park/Sparkle1.png", "Assets/ART/Park/Sparkle2.png" };
         private const string SelectRing = "Assets/ART/Player/Floor/Load.png";
@@ -106,7 +106,6 @@ namespace BountyHunter.Thieves.EditorTools
             changed |= Fill(fields, "players", Object.FindFirstObjectByType<UWBPlayerSpawner>(FindObjectsInactive.Include));
             changed |= Fill(fields, "thieves", Object.FindFirstObjectByType<ThiefSpawner>(FindObjectsInactive.Include));
             changed |= Fill(fields, "hidingSpots", Object.FindFirstObjectByType<Fortal.Displays.BushScatter>(FindObjectsInactive.Include));
-            changed |= Fill(fields, "passersBy", Object.FindFirstObjectByType<NpcCrowd>(FindObjectsInactive.Include));
             changed |= Fill(fields, "stunGuns", Object.FindFirstObjectByType<StunGuns>(FindObjectsInactive.Include));
             changed |= Fill(fields, "cuffs", rounds.GetComponent<PoliceCuffs>());
             // The game wall: where the posters hang.

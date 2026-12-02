@@ -33,6 +33,9 @@ namespace BountyHunter.Thieves
         [SerializeField, Range(0f, 30f)] private float rockDegrees = 6f;
         [SerializeField, Range(0f, 0.5f)] private float beat = 0.12f;
 
+        // The next handcuffs snapping shut.
+        public event System.Action CuffsSnapped;
+
         private Vector3 boardSize;
         private Vector3[] caughtSizes;
         private Vector3[] emptySizes;
@@ -65,6 +68,7 @@ namespace BountyHunter.Thieves
             caught = now;
             snapping = caught - 1;
             snappedAt = Time.unscaledTime;
+            CuffsSnapped?.Invoke();
             WriteCount();
             if (particles != null && snapping < caughtCuffs.Length && caughtCuffs[snapping] != null)
             {

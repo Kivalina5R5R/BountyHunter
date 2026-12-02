@@ -8,7 +8,7 @@ namespace BountyHunter.Thieves
 {
     // The passers-by on the floor during the game (NpcWalker prefabs, one of each kind at most at a
     // time). Begin sends a few in, staggered, then one more every arriveEverySeconds while fewer
-    // than mostOnFloor are out; each strolls for a while (staySeconds, counted once it is on the
+    // than mostOnFloor (mostInCrowd with a big group) are out; each strolls for a while (staySeconds, counted once it is on the
     // floor) and then walks off over an edge. A new one is a kind not on the floor, the one gone the
     // longest first, so they all take turns. Each comes in walking over an edge or stepping out of an
     // empty hiding spot (with its rustle), wherever is far from the players and from the thieves and
@@ -48,6 +48,8 @@ namespace BountyHunter.Thieves
         // out and none is still waiting for a clear spot).
         [SerializeField, Min(0.5f)] private float arriveEverySeconds = 8f;
         [SerializeField, Min(1)] private int mostOnFloor = 4;
+        // The most while Crowded: a big group and its thieves fill the floor already.
+        [SerializeField, Min(1)] private int mostInCrowd = 3;
         // How long each strolls about once on the floor before it walks off (random in the range).
         [SerializeField] private Vector2 staySeconds = new Vector2(10f, 15f);
         // The scuffle played when one is grabbed by mistake.
@@ -117,6 +119,11 @@ namespace BountyHunter.Thieves
             players = new SpawnerPlayerLocator(playerSpawner);
         }
 
+        // A big group is playing (BountyRounds says so as each stage starts).
+        public bool Crowded { get; set; }
+
+        private int MostOut => Crowded ? Mathf.Min(mostInCrowd, mostOnFloor) : mostOnFloor;
+
         // Starts the passers-by coming and going; later calls do nothing until Clear.
         public void Begin()
         {
@@ -125,19 +132,10 @@ namespace BountyHunter.Thieves
             schedule = StartCoroutine(ComeAndGo());
         }
 
-        // Sends count more passers-by in at once, past mostOnFloor (the market's loudspeaker); only
-        // kinds not out already come, so fewer when most are out.
-        public void CallOut(int count)
-        {
-            if (schedule == null) return;
-
-            for (int i = 0; i < count; i++) SendOne();
-        }
-
         // A few at the start, then one more every arriveEverySeconds while there is room.
         private IEnumerator ComeAndGo()
         {
-            int starting = UnityEngine.Random.Range(startingCount.x, Mathf.Max(startingCount.x, startingCount.y) + 1);
+            int starting = Mathf.Min(MostOut, UnityEngine.Random.Range(startingCount.x, Mathf.Max(startingCount.x, startingCount.y) + 1));
             for (int i = 0; i < starting; i++)
             {
                 if (i > 0) yield return new WaitForSeconds(staggerSeconds);
@@ -147,7 +145,7 @@ namespace BountyHunter.Thieves
             while (true)
             {
                 yield return new WaitForSeconds(arriveEverySeconds);
-                if (walkers.Count < mostOnFloor && waiting.Count == 0) SendOne();
+                if (walkers.Count < MostOut && waiting.Count == 0) SendOne();
             }
         }
 
@@ -159,24 +157,6 @@ namespace BountyHunter.Thieves
 
             StartCoroutine(Visit(walker));
             Debug.Log($"[NpcCrowd] {walker.DisplayName} comes in, {walkers.Count} passer-by out", this);
-        }
-
-        // Someone else was grabbed by mistake (the boss chase's decoy: the boss slipped away and left a
-        // passer-by in its place): a kind not on the floor shows up at point in the mistaken-arrest
-        // scuffle, gets angry, then strolls and leaves like the rest. Nobody is fined. False when
-        // every kind is out already.
-        public bool AppearGrabbedByMistake(Vector3 point)
-        {
-            NpcWalker walker = Make(NextKind());
-            if (walker == null) return false;
-
-            // Stays hidden under the scuffle's cloud until GetAngryAfter brings it out.
-            walker.StepOutAt(point);
-            float scuffle = CatchBrawl.Play(point, mistakeBrawl, transform);
-            StartCoroutine(GetAngryAfter(walker, scuffle));
-            StartCoroutine(Stay(walker));
-            Debug.Log($"[NpcCrowd] {walker.DisplayName} is grabbed by mistake in the boss's place", this);
-            return true;
         }
 
         // A passer-by of kind, made but not yet on the floor (off until it comes in); null for no kind.

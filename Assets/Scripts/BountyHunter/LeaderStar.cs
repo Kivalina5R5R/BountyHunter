@@ -29,6 +29,10 @@ namespace BountyHunter.Thieves
         private static readonly Color Gold = new Color(1f, 0.82f, 0.25f, 1f);
         private const float GlintSeconds = 0.35f;
 
+        // The star setting off for a new leader, and pinned on one.
+        public event System.Action Flying;
+        public event System.Action Pinned;
+
         private RectTransform rect;
         private RectTransform layer;
         private CanvasGroup group;
@@ -148,6 +152,7 @@ namespace BountyHunter.Thieves
                 if (!burst && u > 0.55f)
                 {
                     burst = true;
+                    Pinned?.Invoke();
                     PosterSpecks.Sparkle(layer, position, Gold, size);
                 }
 
@@ -173,6 +178,7 @@ namespace BountyHunter.Thieves
 
             // Spins along an arc toward the new leader, trailing gold.
             float nextTrail = 0f;
+            Flying?.Invoke();
             for (float time = 0f; time < flySeconds; time += Time.deltaTime)
             {
                 float u = time / flySeconds;
@@ -195,6 +201,7 @@ namespace BountyHunter.Thieves
             // Slams down with a squash and a burst.
             Spot(leader, out Vector2 landing, out float landingSize);
             PosterSpecks.Sparkle(layer, landing, Gold, landingSize);
+            Pinned?.Invoke();
             const float landSeconds = 0.4f;
             for (float time = 0f; time < landSeconds; time += Time.deltaTime)
             {

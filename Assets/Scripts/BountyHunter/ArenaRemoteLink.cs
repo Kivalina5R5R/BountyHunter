@@ -1,13 +1,14 @@
 using Fortal.Arena;
 using Fortal.Displays;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace BountyHunter.Thieves
 {
     // Connects the Fortal web launcher's UDP commands to the HOW TO PLAY board on the wall, and the
     // kiosk's TH/EN button to the game's language (GameLanguage: the rule cards, the HOW TO PLAY
-    // board and its remote all follow it; B in the game swaps it too, and the launcher reads it
-    // back). The board
+    // board and its remote all follow it; T in the game swaps it too, and the launcher reads it
+    // back). H in the game opens or closes the board, under the same rule as the launcher: the board
     // may open only during the intro, and it drops away when the intro gives way to the game. It adds
     // itself next to the intro as the scene loads, so no scene set-up can be left out of a build.
     // Console lines start with [ArenaRemoteLink].
@@ -52,6 +53,22 @@ namespace BountyHunter.Thieves
             FortalArenaRemote.ShowTutorialPage = tutorial.GoToPage;
             intro.Leaving += tutorial.Close;
             Debug.Log("[ArenaRemoteLink] The launcher can open the tutorial while the players pick their characters", this);
+        }
+
+        // H opens HOW TO PLAY when it may open, and closes it when it is open.
+        private void Update()
+        {
+            if (tutorial == null || Keyboard.current == null || !Keyboard.current.hKey.wasPressedThisFrame) return;
+
+            if (tutorial.IsOpen) tutorial.Close();
+            else if (CanOpen()) tutorial.Open();
+            else
+            {
+                Debug.Log("[ArenaRemoteLink] H: HOW TO PLAY opens only while the players pick their characters", this);
+                return;
+            }
+
+            FortalArenaRemote.ReportNow();
         }
 
         // Only while the players pick their characters: once the intro film has played (the dogs are

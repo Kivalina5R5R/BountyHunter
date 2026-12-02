@@ -6,7 +6,7 @@ using UnityEngine;
 namespace BountyHunter.Thieves.EditorTools
 {
     // Sets up boss phase 1, the vault, each time the editor loads: imports its props (Assets/ART/Vault:
-    // the diamond, its glint, the light switch off and on) as sprites; when the open scene's MapSwitcher
+    // the diamond and its glint) as sprites; when the open scene's MapSwitcher
     // still plays the chase as its finale, adds a Boss Finale next to the chase (BossFinale and
     // BossVault) and makes it the finale, so the vault plays first and the chase after. Fills every
     // reference left empty, most of them taken from the chase (its score tags, floor picture, the
@@ -18,15 +18,7 @@ namespace BountyHunter.Thieves.EditorTools
     {
         private const string Art = "Assets/ART/Vault/";
         private const string Diamond = Art + "DiamondPedestal.png";
-        private const string LightSwitch = Art + "LightSwitch.png";
-        private const string LightSwitchOn = Art + "LightSwitchOn.png";
         private const string DiamondGlint = Art + "DiamondGlint.png";
-        // The banner the blackout's what-to-do is written on (the lucky wheel's caption banner).
-        private const string HintBanner = "Assets/ART/Market/LuckyWheelCaptionBack.png";
-        // The blackout's dark sheet (made from the Vault Darkness shader when missing).
-        private const string Darkness = Art + "VaultDarkness.mat";
-        private const string DarknessShader = "BountyHunter/Vault Darkness";
-        private static readonly string[] Sparkles = { "Assets/ART/Park/Sparkle1.png", "Assets/ART/Park/Sparkle2.png" };
         // The select ring in white, so the steal colour tints it true.
         private const string StealRing = "Assets/ART/Vault/StealRing.png";
         private const string RadialFill = "Assets/ART/Player/Floor/Sprite_RadialFill.mat";
@@ -50,10 +42,7 @@ namespace BountyHunter.Thieves.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
             ImportAsSprite(Diamond);
-            ImportAsSprite(LightSwitch);
-            ImportAsSprite(LightSwitchOn);
             ImportAsSprite(DiamondGlint);
-            MakeDarkness();
 
             var switcher = Object.FindFirstObjectByType<MapSwitcher>(FindObjectsInactive.Include);
             var chase = Object.FindFirstObjectByType<BossChase>(FindObjectsInactive.Include);
@@ -93,16 +82,11 @@ namespace BountyHunter.Thieves.EditorTools
             changed |= Fill(vaultFields, "damageMaterial", chaseFields.FindProperty("damageMaterial").objectReferenceValue);
             changed |= CopyList(chaseFields.FindProperty("scoreTags"), vaultFields.FindProperty("scoreTags"));
             changed |= Fill(vaultFields, "diamondPedestal", AssetDatabase.LoadAssetAtPath<Sprite>(Diamond));
-            changed |= Fill(vaultFields, "lightSwitch", AssetDatabase.LoadAssetAtPath<Sprite>(LightSwitch));
-            changed |= Fill(vaultFields, "lightSwitchOn", AssetDatabase.LoadAssetAtPath<Sprite>(LightSwitchOn));
             changed |= Fill(vaultFields, "diamondGlint", AssetDatabase.LoadAssetAtPath<Sprite>(DiamondGlint));
-            changed |= Fill(vaultFields, "hintBanner", AssetDatabase.LoadAssetAtPath<Sprite>(HintBanner));
-            changed |= Fill(vaultFields, "darknessMaterial", AssetDatabase.LoadAssetAtPath<Material>(Darkness));
             changed |= Fill(vaultFields, "floorPicture", AssetDatabase.LoadAssetAtPath<Texture2D>(VaultFloor));
             changed |= Fill(vaultFields, "wallPicture", AssetDatabase.LoadAssetAtPath<Sprite>(VaultWall));
             changed |= Fill(vaultFields, "stealRing", AssetDatabase.LoadAssetAtPath<Sprite>(StealRing));
             changed |= Fill(vaultFields, "radialFill", AssetDatabase.LoadAssetAtPath<Material>(RadialFill));
-            changed |= FillSprites(vaultFields.FindProperty("sparkles"), Sparkles);
             changed |= FillThieves(vaultFields.FindProperty("thiefKinds"));
             vaultFields.ApplyModifiedPropertiesWithoutUndo();
 
@@ -126,16 +110,6 @@ namespace BountyHunter.Thieves.EditorTools
 
             EditorSceneManager.MarkSceneDirty(switcher.gameObject.scene);
             Debug.Log("[BossVaultAutoWire] Boss phase 1 (the vault) is set up before the chase; save the scene to keep it.", finale);
-        }
-
-        private static void MakeDarkness()
-        {
-            if (AssetDatabase.LoadAssetAtPath<Material>(Darkness) != null) return;
-
-            Shader shader = Shader.Find(DarknessShader);
-            if (shader == null) return;
-
-            AssetDatabase.CreateAsset(new Material(shader) { name = "VaultDarkness" }, Darkness);
         }
 
         // Sets an empty reference; true when it did.

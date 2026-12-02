@@ -130,6 +130,7 @@ namespace BountyHunter.Thieves
         private readonly Dictionary<AudioClip, float> spotSoundAt = new Dictionary<AudioClip, float>();
         private readonly HashSet<Transform> withSteps = new HashSet<Transform>();
         private int nextVoice;
+        private float lastDeliveryAt = float.MinValue;
 
         private void Awake()
         {
@@ -360,10 +361,11 @@ namespace BountyHunter.Thieves
 
         private void OnThiefCaught(ThiefController thief, UWBPlayerController catcher)
         {
-            // Handed over at a police car: no scuffle, only the bounty.
+            // Handed over at a police car: no scuffle, only the bounty (one chime for several at once).
             if (thief.WasDelivered)
             {
-                Play(coin, coinVolume);
+                if (Time.time > lastDeliveryAt) Play(coin, coinVolume);
+                lastDeliveryAt = Time.time;
                 return;
             }
 

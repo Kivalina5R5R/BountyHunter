@@ -46,6 +46,10 @@ namespace BountyHunter.Thieves
         private Vector2 home;
         private float tilt;
 
+        // The stamp hitting the poster, and the poster coming off the board.
+        public event System.Action Stamped;
+        public event System.Action Dropping;
+
         // The poster's size in the layer's units.
         private Vector2 Size => Vector2.Scale(rect.rect.size, shownScale);
 
@@ -148,6 +152,8 @@ namespace BountyHunter.Thieves
             shownScale = baseScale;
             float side = Random.value < 0.5f ? -1f : 1f;
             pin.Hide();
+            // Out of sight from the very first frame, also with no delay: its pin goes in first.
+            Hang(PinPoint(), tilt, 0f, 0f);
             // Waits rolled up at its spot; the row may change (more posters pinned up, one torn
             // down) before it goes up, and it must go up at the size and spot it has by then.
             for (float waited = 0f; waited < delay; waited += Time.deltaTime)
@@ -234,6 +240,7 @@ namespace BountyHunter.Thieves
             }
 
             stamp.Pose(1f, 1f);
+            Stamped?.Invoke();
             PosterSpecks.Ink(layer, layer.InverseTransformPoint(stamp.transform.position), stampColor, Size.x);
 
             // The poster jolts under the hit.
@@ -255,6 +262,7 @@ namespace BountyHunter.Thieves
         // The pin pops out and flies off; the poster swings round on its corner and drops away.
         private IEnumerator DropRoutine()
         {
+            Dropping?.Invoke();
             Vector2 point = PinPoint();
             Vector2 centre = rect.anchoredPosition;
             float side = Random.value < 0.5f ? -1f : 1f;

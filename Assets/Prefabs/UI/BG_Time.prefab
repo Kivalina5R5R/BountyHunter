@@ -93,10 +93,10 @@ MonoBehaviour:
   title: {fileID: 7509345948948757924}
   time: {fileID: 2745909806022816800}
   secondsPerStage:
-  - 160
-  - 170
-  - 180
-  titleFormat: STAGE {0}-{1}
+  - 120
+  - 120
+  - 120
+  titleFormat: STAGE {0}
   warningSeconds: 10
   warningColor: {r: 1, g: 0.36, b: 0.26, a: 1}
 --- !u!1 &3050537683625211475

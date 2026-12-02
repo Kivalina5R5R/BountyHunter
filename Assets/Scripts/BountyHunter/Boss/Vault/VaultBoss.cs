@@ -65,9 +65,6 @@ namespace BountyHunter.Thieves
         // Whether the players can see it (the vault decides each frame); it fades in and out.
         public bool Seen { get; set; } = true;
 
-        // Whether a player reaching it catches it now (not in a blackout: the vault decides).
-        public bool Catchable { get; set; } = true;
-
         // The character it passes for now (a passer-by or thief prefab), or null as itself.
         public Component Look { get; private set; }
 
@@ -178,8 +175,6 @@ namespace BountyHunter.Thieves
         // The nearest player in reach bumps it.
         private void CheckBump()
         {
-            if (!Catchable) return;
-
             players.GetPlayersWithin(body.Position, speeds.BumpRadius, nearPlayers);
             if (nearPlayers.Count == 0) return;
 

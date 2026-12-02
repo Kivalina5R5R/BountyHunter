@@ -18,7 +18,7 @@ namespace BountyHunter.Thieves
     //   of the wall with only that part's new mechanics and a countdown, while the
     //   clock waits and no thief or boss is out (whoever calls Brief holds those back until it ends).
     //   Nothing stays up while the part plays; the wall is left to the posters, the clock and the scores.
-    // The cards are in the game's language (GameLanguage, TutorialPage): English first; B or the
+    // The cards are in the game's language (GameLanguage, TutorialPage): English first; T or the
     // kiosk's TH/EN button swaps every line in place to Thai and back. They are built at run
     // time on their own canvas over the wall, under the cut-ins and the fade curtain. Thai lines use
     // thaiFont (made into a dynamic TMP font when the game starts), English lines englishFont.
@@ -74,7 +74,9 @@ namespace BountyHunter.Thieves
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame) GameLanguage.Toggle();
+            // T swaps the language.
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.tKey.wasPressedThisFrame) GameLanguage.Toggle();
         }
 
         private void OnDestroy()

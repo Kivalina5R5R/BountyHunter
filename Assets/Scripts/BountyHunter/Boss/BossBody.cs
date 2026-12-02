@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BountyHunter.Thieves
 {
     // The boss on the floor as its actions move it: where it stands, its picture (BossAnimator) and
-    // disguise, and the floor it keeps to. It steps round passers-by and keeps out of the floor's
+    // disguise, and the floor it keeps to. It steps round passers-by (or, split up, its other bodies) and keeps out of the floor's
     // corners (cornerSize), faces the way it really moves (the walk's pictures face right: the cape
     // trails to the left) without flipping back and forth, and paces its walk to the ground it covers.
     public sealed class BossBody
@@ -19,13 +19,13 @@ namespace BountyHunter.Thieves
         private readonly List<Vector3> passerPositions = new List<Vector3>();
         private readonly List<Vector3> playerPositions = new List<Vector3>();
         private readonly Transform root;
-        private readonly NpcCrowd passersBy;
+        private readonly IFloorWalkers passersBy;
         private float facedAt = -100f;
         // How it has really been moving lately (after edges, corners and passers-by), which it faces by.
         private Vector3 movedSmoothed;
 
         public BossBody(Transform root, BossAnimator animator, BossDisguise disguise, BossSettings settings, BossMove walk,
-            SpawnerPlayerLocator players, NpcCrowd passersBy, Vector2 areaMin, Vector2 areaMax)
+            SpawnerPlayerLocator players, IFloorWalkers passersBy, Vector2 areaMin, Vector2 areaMax)
         {
             this.root = root;
             this.passersBy = passersBy;
@@ -77,7 +77,7 @@ namespace BountyHunter.Thieves
             float clearance = Mathf.Max(Settings.RouteClearance, Settings.TouchRadius + 0.05f);
             foreach (Vector3 player in playerPositions)
             {
-                // During the protected hide exit, steer like a thief without cancelling escape steps.
+                // The vault's boss steers round the players but may be pressed past one.
                 if (!avoidPlayers) break;
                 float minimum = Mathf.Min(clearance, FlatDistance(from, player));
                 if (RouteDistance(from, next, player) >= minimum) continue;
@@ -228,7 +228,7 @@ namespace BountyHunter.Thieves
         private void FindPassers()
         {
             passerPositions.Clear();
-            if (passersBy != null) passersBy.AddPositions(passerPositions, null);
+            if (passersBy != null) passersBy.AddPositions(passerPositions, root);
         }
 
         // Out to passerGap from any passer-by it would come too close to.

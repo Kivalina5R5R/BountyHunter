@@ -7,8 +7,8 @@ namespace BountyHunter.Thieves
 {
     // The boss chase's sounds (Tools/BossSounds/make_boss_sounds.py, Assets/Audio/Boss): the feathers
     // blowing in, the boss puffing up out of its smoke, its smoke bomb (lit, then thrown), its water gun (pumped, fired,
-    // the warning circles swirling, the water striking and a player soaked), its cape (wrapped,
-    // passing for a passer-by, thrown off), a touch that counts with the bounty's chime, the catch
+    // the warning circles swirling, the water striking and a player soaked), a copy of it
+    // bursting into water over a player, a touch that counts with the bounty's chime, the catch
     // (the gameplay's scuffle and handcuffs under a stinger of its own) or its getaway, and the
     // police helicopter's rotor far off each time it flies past on the wall. Its footfalls and the
     // hiding spots are GameSfx's. Like GameSfx it listens to the game rather than the game calling it;
@@ -25,7 +25,7 @@ namespace BountyHunter.Thieves
         [SerializeField, Range(0f, 1f)] private float appearVolume = 0.6f;
 
         [Header("Its moves")]
-        // Lit as it takes the bomb out to throw; a warp away from a touch goes straight to the burst.
+        // Lit as it takes the bomb out to throw; vanishing from a touch goes straight to the burst.
         [SerializeField] private AudioClip smokeLit;
         [SerializeField, Range(0f, 1f)] private float smokeLitVolume = 0.5f;
         [SerializeField] private AudioClip smoke;
@@ -40,10 +40,6 @@ namespace BountyHunter.Thieves
         [SerializeField, Range(0f, 1f)] private float rainStrikeVolume = 0.65f;
         [SerializeField] private AudioClip soaked;
         [SerializeField, Range(0f, 1f)] private float soakedVolume = 0.7f;
-        [SerializeField] private AudioClip cape;
-        [SerializeField] private AudioClip disguised;
-        [SerializeField] private AudioClip reveal;
-        [SerializeField, Range(0f, 1f)] private float capeVolume = 0.55f;
 
         [Header("The chase's end")]
         [SerializeField] private AudioClip hit;
@@ -93,6 +89,7 @@ namespace BountyHunter.Thieves
             chase.BossOnFloor += OnBossOnFloor;
             chase.HelicopterFlying += OnHelicopterFlying;
             chase.EntranceStarted += OnEntranceStarted;
+            chase.CopyBurst += OnCopyBurst;
             chase.BossCaught += OnBossCaught;
             chase.BossRunningOff += OnBossRunningOff;
         }
@@ -104,6 +101,7 @@ namespace BountyHunter.Thieves
                 chase.BossOnFloor -= OnBossOnFloor;
                 chase.HelicopterFlying -= OnHelicopterFlying;
                 chase.EntranceStarted -= OnEntranceStarted;
+                chase.CopyBurst -= OnCopyBurst;
                 chase.BossCaught -= OnBossCaught;
                 chase.BossRunningOff -= OnBossRunningOff;
             }
@@ -143,9 +141,6 @@ namespace BountyHunter.Thieves
             moments.GunRaised += OnGunRaised;
             moments.WaterFired += OnWaterFired;
             moments.WaterStruck += OnWaterStruck;
-            moments.CapeWrapped += OnCapeWrapped;
-            moments.Disguised += OnDisguised;
-            moments.CapeThrownOff += OnCapeThrownOff;
             boss.Touched += OnTouched;
             boss.Shot += OnShot;
         }
@@ -162,9 +157,6 @@ namespace BountyHunter.Thieves
             moments.GunRaised -= OnGunRaised;
             moments.WaterFired -= OnWaterFired;
             moments.WaterStruck -= OnWaterStruck;
-            moments.CapeWrapped -= OnCapeWrapped;
-            moments.Disguised -= OnDisguised;
-            moments.CapeThrownOff -= OnCapeThrownOff;
             boss.Touched -= OnTouched;
             boss.Shot -= OnShot;
             boss = null;
@@ -218,13 +210,13 @@ namespace BountyHunter.Thieves
 
         private void OnShot(UWBPlayerController player) => Play(soaked, soakedVolume);
 
-        private void OnCapeWrapped() => Play(cape, capeVolume);
+        private void OnCopyBurst()
+        {
+            Play(rainStrike, rainStrikeVolume);
+            Play(soaked, soakedVolume);
+        }
 
-        private void OnDisguised() => Play(disguised, capeVolume);
-
-        private void OnCapeThrownOff() => Play(reveal, capeVolume);
-
-        private void OnTouched(UWBPlayerController player)
+        private void OnTouched(BossController touched, UWBPlayerController player)
         {
             Play(hit, hitVolume);
             StartCoroutine(PlayLater(coin, coinVolume, 0.15f));

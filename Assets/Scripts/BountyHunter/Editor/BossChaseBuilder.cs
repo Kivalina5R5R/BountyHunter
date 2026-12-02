@@ -28,7 +28,7 @@ namespace BountyHunter.Thieves.EditorTools
     }
 
     // Wires the boss chase into the open scene each time the editor loads, when it is not yet: a Boss
-    // Chase object with its sheets, the hat, the feather, the water pictures and the game's pieces (players, score tags, passers-by,
+    // Chase object with its sheets, the hat, the feather, the water pictures and the game's pieces (players, score tags,
     // clock, fonts, catch scuffle and floor area, taken from BountyRounds and ThiefSpawner), set as
     // MapSwitcher's finale. Sheets made later are filled in on the next load, and each sheet's layout
     // (columns, frames, rate, pivot) is kept in step with the .json make_boss_sheet.py writes next to
@@ -82,7 +82,6 @@ namespace BountyHunter.Thieves.EditorTools
             }
 
             changed |= FillArt(chase);
-            changed |= FillHidingSpots(chase);
             changed |= FillThiefExtras(chase);
             changed |= FillRooftop(chase);
             changed |= SetFinale(switcher, chase);
@@ -94,27 +93,12 @@ namespace BountyHunter.Thieves.EditorTools
         {
             var target = new SerializedObject(chase);
             var rounds = Object.FindFirstObjectByType<BountyRounds>(FindObjectsInactive.Include);
-            if (rounds != null) Copy(new SerializedObject(rounds), target, "scoreTags", "npcs", "timer", "damageFont", "damageMaterial");
+            if (rounds != null) Copy(new SerializedObject(rounds), target, "scoreTags", "timer", "damageFont", "damageMaterial");
 
             var thieves = Object.FindFirstObjectByType<ThiefSpawner>(FindObjectsInactive.Include);
             if (thieves != null) Copy(new SerializedObject(thieves), target, "playerSpawner", "catchBrawl", "areaMin", "areaMax");
 
             target.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        // An existing Boss Chase made before the boss could hide gets the map's hiding spots too.
-        private static bool FillHidingSpots(BossChase chase)
-        {
-            var target = new SerializedObject(chase);
-            SerializedProperty spots = target.FindProperty("hidingSpots");
-            if (spots == null || spots.objectReferenceValue != null) return false;
-
-            var thieves = Object.FindFirstObjectByType<ThiefSpawner>(FindObjectsInactive.Include);
-            if (thieves == null) return false;
-
-            spots.objectReferenceValue = thieves;
-            target.ApplyModifiedPropertiesWithoutUndo();
-            return true;
         }
 
         // The thieves' footfall sounds and dust, given to a Boss Chase that has none yet.
@@ -257,7 +241,7 @@ namespace BountyHunter.Thieves.EditorTools
             if (hide != null && hide.arraySize == 0)
             {
                 Transform play = wallPicture.parent;
-                foreach (string path in new[] { "Background/Board", "Background/BGleft", "Background/BGright", "Background/Table1", "Background/Table2", "Post" })
+                foreach (string path in new[] { "Background/Board", "Background/BGleft", "Background/BGright", "Background/Table1", "Background/Table2", "Post", "PoliceLight" })
                 {
                     Transform piece = play.Find(path);
                     if (piece == null) continue;
@@ -307,8 +291,6 @@ namespace BountyHunter.Thieves.EditorTools
             changed |= FillSheet(target, "walk", "BossWalk");
             changed |= FillSheet(target, "shoot", "BossShoot");
             changed |= FillSheet(target, "smokeBomb", "BossSmokeBomb");
-            changed |= FillSheet(target, "capeWrap", "BossCapeWrap");
-            changed |= FillSheet(target, "capeReveal", "BossCapeReveal");
             changed |= FillSprite(target.FindProperty("boss.hat"), HatPath);
             changed |= FillSprite(target.FindProperty("feather"), FeatherPath);
             changed |= FillSprite(target.FindProperty("boss.water.ring"), Water + "WaterRing.png");

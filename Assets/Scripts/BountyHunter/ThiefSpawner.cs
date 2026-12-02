@@ -81,6 +81,7 @@ namespace BountyHunter.Thieves
             public ThiefController Thief;
             public Entrance Entrance;
             public float At;
+            public float OutBy;
         }
 
         private readonly List<Arrival> arrivals = new List<Arrival>();
@@ -278,11 +279,13 @@ namespace BountyHunter.Thieves
 
         // Adds one thief of this kind, unseen, and returns it. After entranceDelay seconds it sneaks out
         // of a free hiding spot or walks in over a floor edge, whichever entrance is best spread out
-        // (see PickEntrance), so the players cannot guess where the next one appears.
-        public ThiefController SpawnThief(ThiefController prefab, float entranceDelay)
+        // (see PickEntrance), so the players cannot guess where the next one appears. One hidden in a
+        // spot is out of it by outWithin seconds, even with a player near (by its own time limit when
+        // there is none given).
+        public ThiefController SpawnThief(ThiefController prefab, float entranceDelay, float outWithin = float.MaxValue)
         {
             Entrance entrance = PickEntrance();
-            roundEntrances.Add(entrance.Point);
+            RememberEntrance(entrance.Point);
             HidingBush bush = entrance.Bush;
             Vector3 position = bush != null ? entrance.Point : entrance.Point - entrance.Inward * walkInFromOutside;
             ThiefController thief = Instantiate(prefab, position, Quaternion.identity, transform);
@@ -290,13 +293,13 @@ namespace BountyHunter.Thieves
             thief.Initialize(players, this, this, passersBy, areaMin, areaMax);
             if (bush != null)
             {
-                thief.StartHiddenIn(bush, entranceDelay);
+                thief.StartHiddenIn(bush, entranceDelay, outWithin);
             }
             else
             {
                 // Which edge it comes over is checked again when its turn comes (see Update).
                 thief.WaitOffFloor();
-                arrivals.Add(new Arrival { Thief = thief, Entrance = entrance, At = Time.time + entranceDelay });
+                arrivals.Add(new Arrival { Thief = thief, Entrance = entrance, At = Time.time + entranceDelay, OutBy = Time.time + outWithin });
             }
             thief.gameObject.AddComponent<DustTrail>().Initialize(dustSprites, thief.Body);
             thief.Caught += OnThiefCaught;
@@ -306,6 +309,21 @@ namespace BountyHunter.Thieves
             Debug.Log($"[ThiefSpawner] Spawned {thief.name} {where}", this);
             ThiefSpawned?.Invoke(thief);
             return thief;
+        }
+
+        // Thieves come one by one all stage, so only as many entrances as there are thieves out count
+        // as this round's, and as many before them as last round's.
+        private void RememberEntrance(Vector3 point)
+        {
+            int kept = thieves.Count + 1;
+            roundEntrances.Add(point);
+            while (roundEntrances.Count > kept)
+            {
+                lastRoundEntrances.Add(roundEntrances[0]);
+                roundEntrances.RemoveAt(0);
+            }
+
+            while (lastRoundEntrances.Count > kept) lastRoundEntrances.RemoveAt(0);
         }
 
         // Lets waiting thieves in when their turn comes. A player may have gone to stand at the planned
@@ -333,7 +351,7 @@ namespace BountyHunter.Thieves
 
                 if (entrance.Bush != null)
                 {
-                    arrival.Thief.StartHiddenIn(entrance.Bush, 0f);
+                    arrival.Thief.StartHiddenIn(entrance.Bush, 0f, arrival.OutBy - Time.time);
                     continue;
                 }
 

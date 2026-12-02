@@ -193,15 +193,15 @@ namespace BountyHunter.Thieves
         }
 
         // Starts the round unseen inside the bush and sneaks out after seconds (a player nearby
-        // makes it wait a little longer). Call right after Initialize.
-        public void StartHiddenIn(HidingBush bush, float seconds)
+        // makes it wait a little longer, but never past outWithin seconds). Call right after Initialize.
+        public void StartHiddenIn(HidingBush bush, float seconds, float outWithin = float.MaxValue)
         {
             entering = false;
             bush.Occupy(this);
             hiddenIn = bush;
             state = ThiefState.Hidden;
             sneakOutAt = Time.time + seconds;
-            mustLeaveAt = sneakOutAt + maxHideSeconds;
+            mustLeaveAt = Mathf.Min(sneakOutAt + maxHideSeconds, Time.time + Mathf.Max(seconds, outWithin));
             SetVisible(false);
         }
 

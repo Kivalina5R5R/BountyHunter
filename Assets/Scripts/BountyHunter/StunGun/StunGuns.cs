@@ -28,6 +28,8 @@ namespace BountyHunter.Thieves
             public int Shots;
             public ThiefController Target;
             public float Charge;
+            // A thief is in reach and the lock is filling (not draining).
+            public bool Locking;
             public StunAura Aura;
             public StunLockRing LockRing;
         }
@@ -92,6 +94,9 @@ namespace BountyHunter.Thieves
         public event Action<UWBPlayerController> LockStarted;
         public event Action<UWBPlayerController, ThiefController> Fired;
         public event Action<NpcWalker, UWBPlayerController> NpcZapped;
+        // Moments for its sounds (StunGunSfx): a shot let go at anyone, and one stunning a thief.
+        public event Action<UWBPlayerController> ShotFired;
+        public event Action<ThiefController> ThiefZapped;
 
         private void OnEnable()
         {
@@ -109,6 +114,21 @@ namespace BountyHunter.Thieves
             }
 
             DisarmAll();
+        }
+
+        // The fullest lock filling now (0 to 1); false when none is.
+        public bool TryGetLock(out float charge)
+        {
+            charge = 0f;
+            bool locking = false;
+            foreach (Gun gun in guns.Values)
+            {
+                if (!gun.Locking) continue;
+                locking = true;
+                charge = Mathf.Max(charge, gun.Charge);
+            }
+
+            return locking;
         }
 
         // Hands the player a gun's shots (added to any they carry, up to mostShotsCarried).
@@ -171,6 +191,7 @@ namespace BountyHunter.Thieves
             ThiefController inReach = gun.Target != null && Flat(at, gun.Target.transform.position) <= keepRange
                 ? gun.Target
                 : NearestThief(at);
+            gun.Locking = inReach != null;
             if (inReach == null)
             {
                 gun.Charge = Mathf.Max(0f, gun.Charge - Time.deltaTime / lockSeconds * 0.5f);
@@ -208,9 +229,11 @@ namespace BountyHunter.Thieves
             Vector3 to = thief.transform.position;
             gun.Shots--;
             gun.Charge = 0f;
+            gun.Locking = false;
             gun.Target = null;
             ShowLock(gun);
 
+            ShotFired?.Invoke(shooter);
             // The shot flies at its target and the hit lands when it gets there.
             NpcWalker inTheWay = PasserByInTheWay(from, to);
             if (inTheWay != null)
@@ -228,7 +251,12 @@ namespace BountyHunter.Thieves
             StunShot.Fire(from, () => thief != null ? BodyCentre(thief) : NotThere, boltGlowColour, auraCrackles, zapWidth, transform, () =>
             {
                 if (thief == null) return;
-                if (thief.Stun(stunSeconds) && stunStar != null) StunStars.Play(thief, stunStar, stunSeconds);
+                if (thief.Stun(stunSeconds))
+                {
+                    if (stunStar != null) StunStars.Play(thief, stunStar, stunSeconds);
+                    ThiefZapped?.Invoke(thief);
+                }
+
                 Debug.Log($"[StunGuns] Player {shooter.PlayerId}'s shot stuns {thief.name}", this);
             });
             Fired?.Invoke(shooter, thief);

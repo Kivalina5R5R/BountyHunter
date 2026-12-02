@@ -11,7 +11,8 @@ namespace BountyHunter.Thieves
     // into the middle and flattens into the spot, fading away; once it has mostly gone in it strikes: a
     // burst splashes out from the spot and fades, with the sound. A player inside a circle as it
     // strikes is hit (once a volley, however many circles they stand in). The volley removes itself
-    // when it has all faded. Pictures from BossWaterArt; with none it draws a plain ring and leaves
+    // when it has all faded. Burst is the strike alone, at once and hitting nobody by itself (a copy of
+    // the boss going off in a player's face). Pictures from BossWaterArt; with none it draws a plain ring and leaves
     // the rest out.
     public sealed class BossWaterVolley : MonoBehaviour
     {
@@ -102,6 +103,18 @@ namespace BountyHunter.Thieves
             volley.warningSeconds = Mathf.Max(StreakFallSeconds + LandLeadSeconds, warningSeconds);
             volley.color = color;
             foreach (Vector3 spot in spots) volley.AddCircle(spot, sortingOrder);
+        }
+
+        // Water bursting out of spot now.
+        public static void Burst(Vector3 spot, float radius, BossWaterArt art, int sortingOrder, Transform parent)
+        {
+            var volley = new GameObject("Boss Water Burst").AddComponent<BossWaterVolley>();
+            volley.transform.SetParent(parent, false);
+            volley.art = art ?? new BossWaterArt();
+            volley.radius = radius;
+            volley.AddCircle(spot, sortingOrder);
+            volley.struck = true;
+            volley.ShowImpacts();
         }
 
         private void AddCircle(Vector3 center, int sortingOrder)
@@ -201,14 +214,9 @@ namespace BountyHunter.Thieves
         {
             struck = true;
             onStrike?.Invoke();
+            ShowImpacts();
             foreach (Circle circle in circles)
             {
-                if (circle.Impact != null)
-                {
-                    circle.Impact.enabled = true;
-                    circle.Impact.transform.rotation = Flat(circle.Spin);
-                }
-
                 players.GetPlayersWithin(circle.Center, radius, near);
                 foreach (UWBPlayerController player in near)
                 {
@@ -247,6 +255,16 @@ namespace BountyHunter.Thieves
                 circle.Splash.color = new Color(1f, 1f, 1f, fadeIn * fadeOut);
                 circle.Splash.enabled = land < 1f;
                 ShapeOnPoint(circle.Splash, circle.Center, SplashHeight / circle.Splash.sprite.bounds.size.y, tall, wide);
+            }
+        }
+
+        private void ShowImpacts()
+        {
+            foreach (Circle circle in circles)
+            {
+                if (circle.Impact == null) continue;
+                circle.Impact.enabled = true;
+                circle.Impact.transform.rotation = Flat(circle.Spin);
             }
         }
 

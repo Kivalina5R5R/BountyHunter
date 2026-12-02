@@ -4,19 +4,17 @@ using UnityEngine;
 
 namespace BountyHunter.Thieves
 {
-    // The stage banner on the wall: "STAGE 1-1" over a mm:ss countdown. Counts down from Play
-    // (stage 1); BountyRounds calls StartStage for every new round and the title rolls up to the
-    // new number, but the clock only starts over when the stage number itself changes (a new map), so
-    // all the rounds of a stage share its countdown. Stops at 00:00 and raises TimeUp. The last
+    // The stage banner on the wall: "STAGE 1" over a mm:ss countdown. BountyRounds calls StartStage for
+    // every new stage (map), which starts the clock over. Stops at 00:00 and raises TimeUp. The last
     // seconds turn the time red so the players notice.
     public sealed class StageTimer : MonoBehaviour
     {
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text time;
         // Each stage's clock, stage 1 first; a stage past the end of the list uses the last one.
-        [SerializeField] private float[] secondsPerStage = { 160f, 170f, 180f };
-        // {0} is the stage (map) number, {1} the round within it.
-        [SerializeField] private string titleFormat = "STAGE {0}-{1}";
+        [SerializeField] private float[] secondsPerStage = { 120f, 120f, 120f };
+        // {0} is the stage (map) number.
+        [SerializeField] private string titleFormat = "STAGE {0}";
         [SerializeField, Min(0f)] private float warningSeconds = 10f;
         [SerializeField] private Color warningColor = new Color(1f, 0.36f, 0.26f, 1f);
         // How long the title takes to roll to a new stage number.
@@ -31,6 +29,8 @@ namespace BountyHunter.Thieves
         private bool normalColorRead;
 
         public float Remaining => remaining;
+        // The last seconds of a clock, shown in red (no new thieves come in them).
+        public float WarningSeconds => warningSeconds;
         // How long the title takes to roll to a new stage number.
         public float TitleRollSeconds => titleRollSeconds;
 
@@ -43,10 +43,10 @@ namespace BountyHunter.Thieves
             if (!running && remaining <= 0f) StartStage(1);
         }
 
-        public void StartStage(int stage, int round = 1)
+        public void StartStage(int stage)
         {
-            if (title != null) RollingLabel.On(title).Roll(string.Format(titleFormat, stage, round), titleRollSeconds);
-            // A new round of the same stage keeps the clock going.
+            if (title != null) RollingLabel.On(title).Roll(string.Format(titleFormat, stage), titleRollSeconds);
+            // The stage already counting keeps its clock.
             if (stage == clockStage) return;
 
             clockStage = stage;
@@ -60,7 +60,7 @@ namespace BountyHunter.Thieves
         // it (WallTutorial); StartStage then starts it.
         public void ShowStage(int stage)
         {
-            if (title != null) RollingLabel.On(title).Roll(string.Format(titleFormat, stage, 1), titleRollSeconds);
+            if (title != null) RollingLabel.On(title).Roll(string.Format(titleFormat, stage), titleRollSeconds);
             running = false;
             // Forgotten, so StartStage starts the clock afresh after the rest.
             clockStage = 0;

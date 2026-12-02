@@ -20,7 +20,6 @@ namespace BountyHunter.Thieves
         }
 
         public bool Touchable => false;
-        public bool CountsTouches => false;
 
         public void Begin()
         {

@@ -6,10 +6,11 @@ using Random = UnityEngine.Random;
 
 namespace BountyHunter.Thieves
 {
-    // The boss's water gun, used when players huddle together (Huddled): it turns to the nearest
-    // player and fires once, standing; the moment the water leaves the gun it comes down all over the
-    // floor in warning circles (BossWaterVolley), the first on each huddled player if they are still
-    // together, and a player in a circle as it lands is hit (once a volley). Then it lowers the gun.
+    // The boss's water gun, which only the real one has: it turns to the nearest player and fires once,
+    // standing; the moment the water leaves the gun it comes down all over the floor in warning circles
+    // (BossWaterVolley), the first on each of two players huddled together, and a player in a circle as
+    // it lands is hit (once a volley). Then it lowers the gun. It can be caught all the while: whoever
+    // spots the one shooting and gets there has found the real boss.
     public sealed class BossShooting : IBossAction
     {
         private const int RainSpotTries = 30;
@@ -33,16 +34,7 @@ namespace BountyHunter.Thieves
             this.moments = moments;
         }
 
-        public bool CanShoot => !shoot.IsEmpty;
-        // Not while it stands shooting, so nobody gains by waiting beside it.
-        public bool Touchable => false;
-        public bool CountsTouches => true;
-
-        // Two players standing within huddleRadius of each other.
-        public bool Huddled()
-        {
-            return Huddled(out _, out _);
-        }
+        public bool Touchable => true;
 
         // The first two players found standing within huddleRadius of each other.
         private bool Huddled(out Vector3 first, out Vector3 second)

@@ -73,6 +73,9 @@ namespace BountyHunter.Thieves
         // Where the crate lies this stage (empty in other stages).
         public IReadOnlyList<Vector3> Spots => spots;
 
+        // The tape box on the floor now; null when there is none.
+        public FloorSwitch Box => crateSwitch;
+
         // A player taped off some hiding spots (which).
         public event Action<UWBPlayerController, IReadOnlyList<HidingBush>> Taped;
 

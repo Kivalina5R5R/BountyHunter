@@ -3,18 +3,18 @@ using System.Collections.Generic;
 using Fortal.Players;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace BountyHunter.Thieves
 {
-    // Runs the rounds of a stage: round 1 puts up one WANTED poster, round 2 two, round 3 three, and
-    // every round after that three again, for as long as the stage's clock runs (StageTimer; when it
-    // runs out MapSwitcher moves on to the next map). Each round spawns exactly one thief per poster. The player who catches a thief earns the bounty on
-    // its poster and the poster is stamped CAUGHT and torn down. Catching every thief starts the
-    // next round: the stage title rolls to the new number first, then the posters go up.
-    // From stage 1-2 on the thieves drop bombs (BombSquad): a bombed player loses a random fine in bombPenalty
+    // Keeps the thieves of a stage coming for as long as its clock runs (StageTimer; when it runs out
+    // MapSwitcher moves on to the next map). There is always one thief fewer out than there are
+    // players (between fewestThieves and mostThieves), each with its WANTED poster. The player who
+    // catches a thief earns the bounty on its poster and the poster is stamped CAUGHT and torn down;
+    // newPosterDelay later a new poster goes up in its place with a thief of its own, without waiting
+    // for the others to be caught. In the clock's last seconds (StageTimer.WarningSeconds) no more come.
+    // From the first catch of stage 1 on the thieves drop bombs (BombSquad): a bombed player loses a random fine in bombPenalty
     // (or what they have) and the thief's bounty goes up by the same. Passers-by (NpcCrowd, the sloth)
-    // stroll the floor from the first round on; a player who grabs one pays npcFine (or what they
+    // stroll the floor all the while; a player who grabs one pays npcFine (or what they
     // have). On the market (PoliceCuffs) a reached thief is handcuffed instead, and its bounty is
     // paid once it is led to a police car. A thief that stays free grows its bounty by escapeRaise
     // every escapeRaiseSeconds (not while it is being led in handcuffs), on every map.
@@ -51,20 +51,20 @@ namespace BountyHunter.Thieves
         [SerializeField] private TMP_FontAsset damageFont;
         // An outlined material of damageFont keeps the number readable on the busy floor.
         [SerializeField] private Material damageMaterial;
-        // Round 1 puts up one poster, round 2 two, and so on up to this many; every round after that
-        // puts up this many again, until the stage's clock runs out (MapSwitcher then moves on).
-        [FormerlySerializedAs("roundsPerStage")]
-        [SerializeField, Min(1)] private int mostPosters = 3;
-        // With at least crowdPlayers in play, every round puts up crowdExtraPosters more (2 / 3 / 4
-        // thieves instead of 1 / 2 / 3), so a big group has enough thieves to go round.
+        // How many thieves are out: the players in play less thievesShort, kept in this range.
+        [SerializeField, Min(0)] private int thievesShort = 1;
+        [SerializeField, Min(1)] private int fewestThieves = 1;
+        [SerializeField, Min(1)] private int mostThieves = 5;
+        // From this many players on the passers-by are fewer (NpcCrowd), as the thieves fill the floor.
         [SerializeField, Min(1)] private int crowdPlayers = 5;
-        [SerializeField, Min(0)] private int crowdExtraPosters = 1;
         // The posters go up this long after the stage title has finished rolling to the new number.
         [SerializeField, Min(0f)] private float postersAfterTitle = 0.2f;
         // Each thief comes out of hiding (or walks onto the floor) this long after its poster starts going up.
         [SerializeField, Min(0f)] private float thiefAfterPoster = 0.5f;
-        // Pause after the last catch of a round, so the brawl and the poster tear-down play out first.
-        [SerializeField, Min(0f)] private float nextRoundDelay = 1.8f;
+        // A caught thief's poster is replaced this long after the catch, once it has been stamped and
+        // torn down; the new thief is out of hiding or over the edge by newThiefWithin after the catch.
+        [SerializeField, Min(0f)] private float newPosterDelay = 1.5f;
+        [SerializeField, Min(0f)] private float newThiefWithin = 3f;
         // A thief still free after every escapeRaiseSeconds has its bounty raised by escapeRaise.
         [SerializeField, Min(1f)] private float escapeRaiseSeconds = 10f;
         [SerializeField, Min(0)] private int escapeRaise = 2;
@@ -72,13 +72,19 @@ namespace BountyHunter.Thieves
         private readonly Dictionary<ThiefController, WantedPoster> wanted = new Dictionary<ThiefController, WantedPoster>();
         // How long each wanted thief has been free since its bounty last went up.
         private readonly Dictionary<ThiefController, float> freeFor = new Dictionary<ThiefController, float>();
+        // Caught thieves' posters, and when each is replaced by a new one.
+        private readonly List<Gap> gaps = new List<Gap>();
+        // Thieves each player (by number) caught this stage, for the log.
+        private readonly Dictionary<int, int> stageCatches = new Dictionary<int, int>();
         private int stage = 1;
-        private int round;
+        // The stage's clock and thieves are on (after its rest, until it is cleared or another starts).
+        private bool running;
+        private bool bombsArmed;
         // Set by IntroSequence: nothing starts until it calls Begin.
         private bool waitingForIntro;
-        // Set once the game is over: no more rounds, catches or fines.
+        // Set once the game is over: no more thieves, catches or fines.
         private bool stopped;
-        // The rest before the stage now starting, until its first round.
+        // The rest before the stage now starting, until its thieves come.
         private Coroutine briefing;
         // Set once the transition into the stage has finished (Reveal), so the rest starts with the
         // stage in sight rather than under the transition.
@@ -86,9 +92,23 @@ namespace BountyHunter.Thieves
         // The most the rest waits for Reveal, should a way into a stage never call it.
         private const float MostRevealWaitSeconds = 8f;
 
-        // A new stage (map) starting its first round, with its number (1 first).
+        // A caught thief's poster whose place on the wall is kept for the next one.
+        private readonly struct Gap
+        {
+            public Gap(WantedPoster poster, float fillAt)
+            {
+                Poster = poster;
+                FillAt = fillAt;
+            }
+
+            public WantedPoster Poster { get; }
+            public float FillAt { get; }
+        }
+
+        // A new stage (map) starting, with its number (1 first).
         public event System.Action<int> StageStarted;
-        // The thieves, bombs and passers-by taken off the floor (a mini game, the finale or the end).
+        // The thieves, bombs and passers-by taken off the floor (a new stage's rest, a mini game, the
+        // finale or the end).
         public event System.Action FloorCleared;
         // A player was paid for this many thieves (caught, or handed over at a police car), for the
         // result's tie-break.
@@ -105,7 +125,7 @@ namespace BountyHunter.Thieves
                 cuffs.Stranded += OnStranded;
             }
 
-            if (round == 0 && !waitingForIntro)
+            if (!running && briefing == null && !waitingForIntro)
             {
                 // Started without the intro (and its transition), so the stage is already in sight.
                 StartStage(stage);
@@ -113,10 +133,18 @@ namespace BountyHunter.Thieves
             }
         }
 
-        // Every thief still free long enough is worth more.
         private void Update()
         {
-            if (stopped || escapeRaise <= 0) return;
+            if (stopped || !running) return;
+
+            RaiseBounties();
+            KeepThievesComing();
+        }
+
+        // Every thief still free long enough is worth more.
+        private void RaiseBounties()
+        {
+            if (escapeRaise <= 0) return;
 
             foreach (KeyValuePair<ThiefController, WantedPoster> pair in wanted)
             {
@@ -135,31 +163,44 @@ namespace BountyHunter.Thieves
             }
         }
 
-        // More thieves join the round until upTo are wanted (the market's loudspeaker), each with its
-        // poster pinned up at the end of the row; catching them all still ends the round. Returns
-        // how many came.
-        public int CallOutThieves(int upTo)
+        // Puts a new poster (and its thief) in the place of each caught one whose time has come, and
+        // more at the end of the row when players have joined since.
+        private void KeepThievesComing()
         {
-            // Between rounds (every thief caught, the next round on its way) nobody comes.
-            if (stopped || waitingForIntro || board == null || spawner == null || wanted.Count == 0) return 0;
+            if (board == null || spawner == null) return;
 
-            IReadOnlyList<WantedPoster> posters = board.AddPosters(upTo - wanted.Count, 0f);
-            for (int i = 0; i < posters.Count; i++)
+            bool late = timer != null && timer.Remaining <= timer.WarningSeconds;
+            for (int i = gaps.Count - 1; i >= 0; i--)
             {
-                wanted[spawner.SpawnThief(posters[i].Thief, i * board.PinStagger + thiefAfterPoster)] = posters[i];
+                Gap gap = gaps[i];
+                if (Time.time < gap.FillAt) continue;
+
+                gaps.RemoveAt(i);
+                WantedPoster next = !late && wanted.Count < ThievesWanted ? board.Replace(gap.Poster) : null;
+                if (next != null) SendNext(next);
+                else board.CloseUp(gap.Poster);
             }
 
-            if (posters.Count > 0) Debug.Log($"[BountyRounds] {posters.Count} more thieves called out, {wanted.Count} wanted", this);
-            return posters.Count;
+            int missing = ThievesWanted - wanted.Count - gaps.Count;
+            if (late || missing <= 0) return;
+
+            foreach (WantedPoster poster in board.AddPosters(missing, 0f)) SendNext(poster);
         }
 
-        // Keeps the first round from starting until Begin; called by the intro before Start.
+        private void SendNext(WantedPoster poster)
+        {
+            float outWithin = Mathf.Max(thiefAfterPoster, newThiefWithin - newPosterDelay);
+            wanted[spawner.SpawnThief(poster.Thief, thiefAfterPoster, outWithin)] = poster;
+            Debug.Log($"[BountyRounds] Stage {stage}: a new {poster.Thief.TypeName}, {wanted.Count} wanted", this);
+        }
+
+        // Keeps the first stage from starting until Begin; called by the intro before Start.
         public void WaitForIntro()
         {
             waitingForIntro = true;
         }
 
-        // Starts the first round once the intro is over.
+        // Starts the first stage once the intro is over.
         public void Begin()
         {
             if (!waitingForIntro) return;
@@ -179,21 +220,23 @@ namespace BountyHunter.Thieves
             cuffs.Stranded -= OnStranded;
         }
 
-        // Starts the stage over from round 1, with any thieves still out removed.
+        // Starts the stage over, with everything of the last one off the floor.
         public void StartStage(int stageNumber)
         {
             if (stopped) return;
 
-            stage = stageNumber;
             // A map switch during the intro only picks the stage the game will start on.
-            if (waitingForIntro) return;
+            if (waitingForIntro)
+            {
+                stage = stageNumber;
+                return;
+            }
 
-            CancelInvoke(nameof(NextRound));
-            StopBriefing();
+            // Straight from another stage (N, with no mini game between) its things are still out: the
+            // pickups, cars, mud, bombs, posters and passers-by go before this stage's rest, not after it.
+            ClearFloor();
+            stage = stageNumber;
             revealed = false;
-            // A new stage (a new map) sends the passers-by in afresh, over an edge or out of a hiding
-            // spot of the new layout, so the change of stage shows; StartRound's Begin brings them.
-            if (npcs != null) npcs.Clear();
             briefing = StartCoroutine(BriefThenStart());
         }
 
@@ -203,7 +246,7 @@ namespace BountyHunter.Thieves
             revealed = true;
         }
 
-        // The stage's rules on the wall for the rest (once the stage is in sight), then its first round.
+        // The stage's rules on the wall for the rest (once the stage is in sight), then its thieves.
         private IEnumerator BriefThenStart()
         {
             float giveUp = Time.unscaledTime + MostRevealWaitSeconds;
@@ -218,7 +261,7 @@ namespace BountyHunter.Thieves
             briefing = null;
             if (stopped) yield break;
 
-            StartRound(1);
+            StartThieves();
             StageStarted?.Invoke(stage);
         }
 
@@ -241,14 +284,12 @@ namespace BountyHunter.Thieves
             Debug.Log("[BountyRounds] Game over", this);
         }
 
-        // Takes the thieves, bombs and passers-by off the floor and the posters off the wall, and starts
-        // no new round, for a mini game between stages; the next StartStage brings it all back.
+        // Takes the thieves, bombs and passers-by off the floor and the posters off the wall, and sends
+        // no more, for a mini game between stages; the next StartStage brings it all back.
         public void ClearFloor()
         {
-            CancelInvoke(nameof(NextRound));
+            EndThieves();
             StopBriefing();
-            wanted.Clear();
-            freeFor.Clear();
             if (board != null) board.TakeDownNow();
             if (spawner != null) spawner.RemoveThieves();
             if (bombs != null)
@@ -261,20 +302,34 @@ namespace BountyHunter.Thieves
             FloorCleared?.Invoke();
         }
 
-        private void StartRound(int roundNumber)
+        private void EndThieves()
         {
-            round = roundNumber;
+            if (running) LogStage();
+            running = false;
+            gaps.Clear();
             wanted.Clear();
             freeFor.Clear();
-            if (spawner != null) spawner.RemoveThieves();
-            if (bombs != null)
-            {
-                bombs.ClearBombs();
-                // Stage 1-1 is the warm-up without bombs.
-                bombs.SetArmed(stage > 1 || round > 1);
-            }
+        }
 
-            if (timer != null) timer.StartStage(stage, round);
+        // For the playtest numbers: who caught how many, and when the stage ended.
+        private void LogStage()
+        {
+            var caught = new List<string>();
+            foreach (KeyValuePair<int, int> pair in stageCatches) caught.Add($"player {pair.Key}: {pair.Value}");
+            string each = caught.Count > 0 ? string.Join(", ", caught) : "none";
+            Debug.Log($"[BountyRounds] Stage {stage} over at {Time.realtimeSinceStartup:0.0}s, {PlayersInPlay} players, thieves caught: {each}", this);
+        }
+
+        private void StartThieves()
+        {
+            running = true;
+            stageCatches.Clear();
+            if (spawner != null) spawner.RemoveThieves();
+            if (bombs != null) bombs.ClearBombs();
+            // Stage 1 has no bombs until its first catch, as a warm-up.
+            ArmBombs(stage > 1);
+            if (timer != null) timer.StartStage(stage);
+            if (npcs != null) npcs.Crowded = PlayersInPlay >= crowdPlayers;
             if (board == null || spawner == null)
             {
                 if (npcs != null) npcs.Begin();
@@ -282,7 +337,7 @@ namespace BountyHunter.Thieves
             }
 
             float postersDelay = timer != null ? timer.TitleRollSeconds + postersAfterTitle : 0f;
-            IReadOnlyList<WantedPoster> posters = board.PutUp(PostersFor(round), postersDelay);
+            IReadOnlyList<WantedPoster> posters = board.PutUp(ThievesWanted, postersDelay);
             for (int i = 0; i < posters.Count; i++)
             {
                 float entrance = postersDelay + i * board.PinStagger + thiefAfterPoster;
@@ -292,11 +347,17 @@ namespace BountyHunter.Thieves
             // After the thieves have picked where they come in, so the passers-by keep clear of it.
             if (npcs != null) npcs.Begin();
 
-            Debug.Log($"[BountyRounds] Stage {stage}-{round}: {wanted.Count} wanted", this);
+            Debug.Log($"[BountyRounds] Stage {stage} starts at {Time.realtimeSinceStartup:0.0}s: {PlayersInPlay} players, {wanted.Count} wanted", this);
+        }
+
+        private void ArmBombs(bool armed)
+        {
+            bombsArmed = armed;
+            if (bombs != null) bombs.SetArmed(armed);
         }
 
         // How many players have a character in play (their score tag on the wall).
-        public int PlayersInPlay
+        private int PlayersInPlay
         {
             get
             {
@@ -312,28 +373,37 @@ namespace BountyHunter.Thieves
             }
         }
 
-        // Whether enough players are in play to count as a big group (more thieves, no extra passers-by).
-        public bool IsCrowd => PlayersInPlay >= crowdPlayers;
-
-        private int PostersFor(int roundNumber)
-        {
-            int posters = Mathf.Min(roundNumber, mostPosters);
-            return IsCrowd ? posters + crowdExtraPosters : posters;
-        }
+        // How many thieves should be out now.
+        private int ThievesWanted => Mathf.Clamp(PlayersInPlay - thievesShort, fewestThieves, mostThieves);
 
         private void OnThiefCaught(ThiefController thief, UWBPlayerController catcher)
         {
             if (!wanted.TryGetValue(thief, out WantedPoster poster)) return;
 
+            Pay(catcher, poster.Bounty);
+            CountCaught(catcher, 1);
+            TakeOffList(thief, poster);
+        }
+
+        // The thief is no longer wanted: its poster is torn down and a new one follows.
+        private void TakeOffList(ThiefController thief, WantedPoster poster)
+        {
             wanted.Remove(thief);
             freeFor.Remove(thief);
-            Pay(catcher, poster.Bounty);
-            ThievesCaught?.Invoke(catcher, 1);
             if (board != null) board.MarkCaught(poster);
-            if (wanted.Count > 0) return;
+            gaps.Add(new Gap(poster, Time.time + newPosterDelay));
+            if (!bombsArmed) ArmBombs(true);
+        }
 
-            // Every cleared round brings the next, for as long as the stage's clock runs.
-            Invoke(nameof(NextRound), nextRoundDelay);
+        private void CountCaught(UWBPlayerController catcher, int count)
+        {
+            if (catcher != null)
+            {
+                stageCatches.TryGetValue(catcher.PlayerId, out int before);
+                stageCatches[catcher.PlayerId] = before + count;
+            }
+
+            ThievesCaught?.Invoke(catcher, count);
         }
 
         // Thieves handed over at a police car: their bounties plus the bonus each, more for several at
@@ -348,19 +418,16 @@ namespace BountyHunter.Thieves
             {
                 if (thief == null || !wanted.TryGetValue(thief, out WantedPoster poster)) continue;
 
-                wanted.Remove(thief);
-                freeFor.Remove(thief);
                 total += poster.Bounty + deliveryBonus;
                 count++;
-                if (board != null) board.MarkCaught(poster);
+                TakeOffList(thief, poster);
             }
 
             if (count == 0) return;
 
             if (count > 1) total = Mathf.RoundToInt(total * severalAtOnce);
             Pay(leader, total);
-            ThievesCaught?.Invoke(leader, count);
-            if (wanted.Count == 0) Invoke(nameof(NextRound), nextRoundDelay);
+            CountCaught(leader, count);
         }
 
         // The clock ran out with thieves still being led: part of their bounties, no bonus.
@@ -375,11 +442,6 @@ namespace BountyHunter.Thieves
             }
 
             if (total > 0) Pay(leader, total);
-        }
-
-        private void NextRound()
-        {
-            StartRound(round + 1);
         }
 
         private void Pay(UWBPlayerController catcher, int bounty)

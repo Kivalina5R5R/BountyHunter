@@ -87,8 +87,23 @@ namespace Fortal.Arena
         public static string LabelForTag(int tag, string fallback) { var name = NameForTag(tag); return name.Length > 0 ? name : fallback; }
 
         public static bool TryGetByTag(int tag, out Player player) { return byTag.TryGetValue(tag, out player); }
-        /// <summary>The customer's name for a UWB tag, "" when that tag is not on the admin's list.</summary>
-        public static string NameForTag(int tag) { Player p; return byTag.TryGetValue(tag, out p) ? p.name ?? "" : ""; }
+        // The customer's name for a UWB tag, ready to draw (no emoji). "" when that tag is not on the admin's list.
+        // A name made only of emoji gives "Player1", "Player2", ... by slot, or "" while the tag has no slot.
+        public static string NameForTag(int tag)
+        {
+            Player p;
+            if (!byTag.TryGetValue(tag, out p)) return "";
+            var name = PlayerNameText.WithoutEmoji(p.name);
+            return name.Length > 0 ? name : NumberedName(tag);
+        }
+
+        // "Player1" for the tag in slot 0, "Player2" for slot 1, ... "" while the tag has no slot yet.
+        static string NumberedName(int tag)
+        {
+            int slot = Array.IndexOf(seats, tag);
+            return slot >= 0 ? "Player" + (slot + 1) : "";
+        }
+
         /// <summary>The customer's name for a player slot (0 = player 1), after SetSeats. "" = unknown.</summary>
         public static string NameForSlot(int slot) { return slot >= 0 && slot < seats.Length ? NameForTag(seats[slot]) : ""; }
 

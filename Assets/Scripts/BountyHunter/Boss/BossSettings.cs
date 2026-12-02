@@ -42,50 +42,19 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0f)] private float passerGap = 0.6f;
 
         [Header("Being touched")]
-        // A touch makes it warp away (the smoke bomb) to a spot at least warpMinDistance from where
-        // it was, as far from the players as it can find.
+        // Not while it is in its smoke, nor for exitGraceSeconds after it steps out of it, a fair head start.
         [SerializeField, Min(0.1f)] private float touchRadius = 0.6f;
-        [SerializeField, Min(0f)] private float warpMinDistance = 5f;
-
-        [Header("When to do what")]
-        // Warp before shooting or disguising only when a player is within this distance.
-        [SerializeField, Min(0.1f)] private float skillClearance = 1.5f;
-        // Shoots when two players stand this close together (water for the group), at most once every
-        // shootEverySeconds.
-        [SerializeField, Min(0.1f)] private float huddleRadius = 2f;
-        [SerializeField, Min(0f)] private float shootEverySeconds = 7f;
-        // Puts on a disguise when the nearest player comes within this range (near, but not on top of
-        // it, so it has time to wrap up), at most once every disguiseEverySeconds.
-        [SerializeField] private Vector2 disguiseWhenPlayerAt = new Vector2(1.3f, 3f);
-        [SerializeField, Min(0f)] private float disguiseEverySeconds = 10f;
-        // Ducks into a free hiding spot within hideReach that it reaches well before any player, with
-        // no player within hideClearance of it, while being chased, at most once every hideEverySeconds.
-        // It stays hidden at most hideSeconds; a player standing on the spot for flushSeconds drives it out.
-        [SerializeField, Min(0f)] private float hideReach = 3.5f;
-        [SerializeField, Min(0f)] private float hideClearance = 1.5f;
-        [SerializeField, Min(0f)] private float hideEverySeconds = 10f;
-        [SerializeField, Min(0.5f)] private float hideSeconds = 5f;
-        [SerializeField, Min(0.1f)] private float flushSeconds = 1f;
-        // Like a thief: with no player near it sneaks out after a time in this range (a player near
-        // keeps it in longer, up to hideSeconds); its way to the spot keeps routeClearance from every
-        // player ahead; and it does not go back into the spot it last left. For exitGraceSeconds after
-        // coming out, and after anything it does standing still (a shot, a smoke bomb, throwing its
-        // cape off), it runs and cannot be caught, a fair head start.
-        [SerializeField] private Vector2 sneakOutSeconds = new Vector2(3f, 5f);
-        [SerializeField, Min(0f)] private float routeClearance = 0.9f;
         [SerializeField, Min(0f)] private float exitGraceSeconds = 1f;
-        // Normal running stays catchable this long before another skill; a trapped boss exposes its smoke windup instead.
-        [SerializeField, Min(0f)] private float catchWindowSeconds = 1f;
-
-        [Header("Moves")]
-        // Besides the moves above, now and then (a time in this range, counted while it runs) it
-        // throws the smoke bomb anyway.
-        [SerializeField] private Vector2 moveEverySeconds = new Vector2(8f, 12f);
-        // After any move it runs at least this long before the next, so the players get a real
-        // chance at it between moves.
-        [SerializeField, Min(0f)] private float actionGapSeconds = 1.5f;
+        // Running, it never steps closer than this to a player ahead.
+        [SerializeField, Min(0f)] private float routeClearance = 0.9f;
 
         [Header("Shoot")]
+        // Only the real boss shoots: first a time in this range after it comes out of its smoke (so it
+        // does not give itself away at once), then this often.
+        [SerializeField] private Vector2 firstShotSeconds = new Vector2(3f, 5f);
+        [SerializeField, Min(0f)] private float shootEverySeconds = 7f;
+        // Two players this close together get the first of the water.
+        [SerializeField, Min(0.1f)] private float huddleRadius = 2f;
         // The stretch of Shoot from the gun already raised to the end of its first shot (the video
         // fires three times), and the stretch played after it to lower the gun. As the water leaves the
         // gun (releaseFrame) it comes down in rainCircles circles this wide (radius) at random spots,
@@ -103,10 +72,10 @@ namespace BountyHunter.Thieves
         [Header("Smoke bomb")]
         // The stretch of SmokeBomb played. It throws the bomb down and the cloud covers it; the cloud
         // sits there until vanishAtFrame, when the cloud is left fading where it was
-        // (originCloudFrames) and, once it is gone, the boss jumps to a spot far from the players.
-        // There the cloud picks up from arriveFromFrame (already puffed up) and billows a while before
-        // it clears to show the boss (the cloud frames up to 66, then the boss coming out of it). It cannot be touched
-        // all the while.
+        // (originCloudFrames) and, once it is gone, the boss and its copies come out over the floor.
+        // There a cloud picks up from arriveFromFrame (already puffed up) and billows a while before
+        // it clears to show them (the cloud frames up to 66, then coming out of it). They cannot be
+        // touched all the while.
         [SerializeField] private Vector2Int smokeFrames = new Vector2Int(20, 76);
         [SerializeField, Min(0)] private int vanishAtFrame = 40;
         [SerializeField, Min(0)] private int arriveFromFrame = 54;
@@ -115,7 +84,7 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0)] private int steppedOutFrame = 66;
         [SerializeField, Min(0)] private int lingeringCloudFrame = 55;
         [SerializeField, Min(0.05f)] private float lingeringCloudFadeSeconds = 0.9f;
-        // Where the smoke bomb starts when it warps away from the first touch (the bomb going down).
+        // Where the smoke bomb starts when a touch sets it off (the bomb going down).
         [SerializeField, Min(0)] private int warpFromFrame = 34;
         // The cloud left where it vanished billows through these frames (cloud only), then fades this
         // fast; only once it is gone does the new cloud puff up where the boss comes out.
@@ -123,16 +92,7 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0.05f)] private float originCloudFadeSeconds = 0.25f;
 
         [Header("Disguise")]
-        // The stretch of CapeWrap played to wrap up, and the one played to throw the cape off, at
-        // revealPace of its own rate (0.8: a little slower, so the cape's swirl shows).
-        // Turning from the wrapped boss into the passer-by and back cross-fades over changeSeconds.
-        [SerializeField] private Vector2Int wrapFrames = new Vector2Int(10, 31);
-        [SerializeField] private Vector2Int revealFrames = new Vector2Int(72, 86);
-        [SerializeField, Range(0.2f, 1f)] private float revealPace = 0.8f;
-        [SerializeField, Min(0.05f)] private float changeSeconds = 0.6f;
-        [SerializeField, Min(1f)] private float disguiseSeconds = 8f;
-        // Strolls like a passer-by while disguised.
-        [SerializeField, Min(0.1f)] private float disguiseSpeed = 0.6f;
+        // In the vault only (VaultBoss).
         // The give-away: its top hat stays on, this wide, and it flickers in this colour now and then.
         [SerializeField] private Sprite hat;
         [SerializeField, Min(0.05f)] private float hatWidth = 0.32f;
@@ -146,29 +106,17 @@ namespace BountyHunter.Thieves
         public float Wobble => wobble;
         public float WobbleSeconds => wobbleSeconds;
         public float FleeRadius => fleeRadius;
-        public float SkillClearance => Mathf.Max(touchRadius, skillClearance);
         public float EdgeMargin => edgeMargin;
         public float CommitSeconds => commitSeconds;
         public float Acceleration => acceleration;
         public float CalmSeconds => calmSeconds;
         public float CornerSize => cornerSize;
         public float TouchRadius => touchRadius;
-        public float WarpMinDistance => warpMinDistance;
         public float HuddleRadius => huddleRadius;
+        public Vector2 FirstShotSeconds => firstShotSeconds;
         public float ShootEverySeconds => shootEverySeconds;
-        public Vector2 DisguiseWhenPlayerAt => disguiseWhenPlayerAt;
-        public float DisguiseEverySeconds => disguiseEverySeconds;
-        public float HideReach => hideReach;
-        public float HideClearance => hideClearance;
-        public float HideEverySeconds => hideEverySeconds;
-        public float HideSeconds => hideSeconds;
-        public float FlushSeconds => flushSeconds;
-        public Vector2 SneakOutSeconds => sneakOutSeconds;
         public float RouteClearance => routeClearance;
         public float ExitGraceSeconds => exitGraceSeconds;
-        public float CatchWindowSeconds => catchWindowSeconds;
-        public Vector2 MoveEverySeconds => moveEverySeconds;
-        public float ActionGapSeconds => actionGapSeconds;
         public Vector2Int FiringFrames => firingFrames;
         public int ReleaseFrame => releaseFrame;
         public Vector2Int LowerGunFrames => lowerGunFrames;
@@ -188,12 +136,6 @@ namespace BountyHunter.Thieves
         public float OriginCloudFadeSeconds => originCloudFadeSeconds;
         public float PasserClearance => passerClearance;
         public float PasserGap => passerGap;
-        public Vector2Int WrapFrames => wrapFrames;
-        public Vector2Int RevealFrames => revealFrames;
-        public float RevealPace => revealPace;
-        public float ChangeSeconds => changeSeconds;
-        public float DisguiseSeconds => disguiseSeconds;
-        public float DisguiseSpeed => disguiseSpeed;
         public Sprite Hat => hat;
         public float HatWidth => hatWidth;
         public float ShimmerEverySeconds => shimmerEverySeconds;

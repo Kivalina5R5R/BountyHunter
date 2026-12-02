@@ -258,7 +258,13 @@ namespace Fortal.Displays
 
             fonts.Apply();
             if (title != null) title.text = page.Title;
-            if (body != null) body.text = page.Body;
+            if (body != null)
+            {
+                // Thai has no spaces between words, so wrapping would cut words apart: its lines are
+                // broken by hand and the text shrinks to fit them instead.
+                body.textWrappingMode = GameLanguage.IsThai ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
+                body.text = page.Body;
+            }
             if (step != null) step.text = string.Format(GameLanguage.Pick(stepWords, thaiStepWords), index + 1, pages.Length);
             ShowControls(index);
         }
