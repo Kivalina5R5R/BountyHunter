@@ -201,6 +201,18 @@ namespace BountyHunter.Thieves
             counting = StartCoroutine(CountRoutine());
         }
 
+        // Back to no money at once, without the count or the floating text.
+        public void ClearScore()
+        {
+            if (counting != null) StopCoroutine(counting);
+            counting = null;
+            currentScore = 0;
+            Refresh();
+            // A roll still running from the last count would put its number back when it ends.
+            if (score != null) RollingLabel.On(score).Show("0");
+            ScoreChanged?.Invoke(this);
+        }
+
         private IEnumerator CountRoutine()
         {
             RollingLabel roller = RollingLabel.On(score);

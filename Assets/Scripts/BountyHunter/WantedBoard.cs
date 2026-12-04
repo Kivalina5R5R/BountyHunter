@@ -17,6 +17,9 @@ namespace BountyHunter.Thieves
     // Posters with no thief tied to them are never picked.
     public sealed class WantedBoard : MonoBehaviour
     {
+        // A breath between a caught poster leaving the board and the new one going up in its place.
+        private const float NewAfterGoneSeconds = 0.1f;
+
         [SerializeField] private WantedPoster[] posters;
         // Centre to centre, in the posters' parent units.
         [SerializeField, Min(0f)] private float spacing = 160f;
@@ -26,7 +29,7 @@ namespace BountyHunter.Thieves
         // Gap between posters being pinned up, left to right.
         [SerializeField, Min(0f)] private float pinStagger = 0.22f;
         // Most posters on the wall at once, and how many fit at full size.
-        [SerializeField, Min(1)] private int mostShown = 5;
+        [SerializeField, Min(1)] private int mostShown = 6;
         [SerializeField, Min(1)] private int fullSizeUpTo = 3;
 
         // The row from left to right, with the torn-down posters whose place is still kept.
@@ -128,7 +131,22 @@ namespace BountyHunter.Thieves
             return shown;
         }
 
+        // A caught poster is still being stamped or falling off the board.
+        public bool TearingDown
+        {
+            get
+            {
+                foreach (PosterMotion motion in motions.Values)
+                {
+                    if (motion.SecondsUntilGone > 0f) return true;
+                }
+
+                return false;
+            }
+        }
+
         // Pins up to count more posters at the end of the row (never past mostShown), the row shrinking
+
         // to fit and sliding over; returns the new ones.
         public IReadOnlyList<WantedPoster> AddPosters(int count, float delay)
         {
@@ -170,7 +188,10 @@ namespace BountyHunter.Thieves
             motions[poster].Caught();
         }
 
-        // Pins a new poster up in the place of a caught one and returns it; null when none is free.
+        // Pins a new poster up in the place of a caught one and returns it; null when none is free. It
+        // goes up only once the caught one is off the board (plus newAfterGoneSeconds), so the two never
+        // overlap however soon it is asked for.
+
         public WantedPoster Replace(WantedPoster caught)
         {
             if (!torn.Contains(caught)) return null;
@@ -180,12 +201,14 @@ namespace BountyHunter.Thieves
 
             WantedPoster next = picked[0];
             int slot = shown.IndexOf(caught);
+            float delay = motions[caught].SecondsUntilGone > 0f ? motions[caught].SecondsUntilGone + NewAfterGoneSeconds : 0f;
             torn.Remove(caught);
             shown[slot] = next;
             Fit();
             next.SetBounty(Random.Range(bountyRange.x, bountyRange.y + 1));
-            motions[next].Appear(Slot(slot), Random.Range(-maxTiltDegrees, maxTiltDegrees), 0f);
-            PostersPutUp?.Invoke(1, 0f, pinStagger);
+            motions[next].Appear(Slot(slot), Random.Range(-maxTiltDegrees, maxTiltDegrees), delay);
+            PostersPutUp?.Invoke(1, delay, pinStagger);
+
             return next;
         }
 

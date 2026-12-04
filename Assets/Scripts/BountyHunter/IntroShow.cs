@@ -33,7 +33,11 @@ namespace BountyHunter.Thieves
         // The dogs' videos are made ready this long before, so they can start at once.
         [SerializeField, Min(0f)] private float prepareAheadSeconds = 1f;
         [SerializeField, Min(0.05f)] private float crossFadeSeconds = 0.3f;
+        // Should the arrival video not play this long on end (it failed to load or broke off), the
+        // idle wall takes over anyway, so the cards can come up.
+        [SerializeField, Min(1f)] private float arrivalStuckSeconds = 12f;
         // Gives up waiting for the dogs' videos after this long and fades in anyway.
+
         [SerializeField, Min(0.1f)] private float dogsTimeoutSeconds = 1f;
 
         [Header("Idle")]
@@ -87,6 +91,25 @@ namespace BountyHunter.Thieves
 
             arrival.Play();
             Debug.Log($"[IntroShow] The patrol car arrives (after {Time.realtimeSinceStartup - started:0.0}s of warm-up)", this);
+            yield return WatchArrival();
+        }
+
+        // Takes over when the arrival has not been playing for arrivalStuckSeconds.
+        private IEnumerator WatchArrival()
+        {
+            float stuck = 0f;
+            while (!takingOver)
+            {
+                stuck = arrival.IsPlaying ? 0f : stuck + Time.unscaledDeltaTime;
+                if (stuck >= arrivalStuckSeconds)
+                {
+                    Debug.LogWarning($"[IntroShow] The arrival video has not played for {arrivalStuckSeconds:0}s; the idle wall takes over", this);
+                    BeginTakeOver();
+                    yield break;
+                }
+
+                yield return null;
+            }
         }
 
         private void OnDestroy()

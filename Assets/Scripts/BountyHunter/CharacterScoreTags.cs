@@ -6,8 +6,8 @@ namespace BountyHunter.Thieves
 {
     // Which score tag on the wall belongs to which character. When the game starts each tag is given
     // to the player who picked its character, so that player's points land under the character they
-    // play; a character nobody picked leaves the wall, dog and tag both. Console lines start with
-    // [CharacterScoreTags].
+    // play; a character nobody picked leaves the wall, dog and tag both, until a player joining
+    // mid-game plays it. Console lines start with [CharacterScoreTags].
     public sealed class CharacterScoreTags : MonoBehaviour
     {
         [Serializable]
@@ -30,6 +30,9 @@ namespace BountyHunter.Thieves
         // Breaks ties in the standings; may be empty, when tied characters keep the order of the entries.
         [SerializeField] private MatchStats tieBreaks;
 
+        // The tags have been handed out to the players.
+        private bool assigned;
+
         private void Awake()
         {
             if (entries == null) return;
@@ -44,6 +47,7 @@ namespace BountyHunter.Thieves
         {
             if (entries == null || chosen == null || chosen.Count == 0) return;
 
+            assigned = true;
             foreach (Entry entry in entries)
             {
                 if (entry == null || entry.Tag == null) continue;
@@ -60,6 +64,37 @@ namespace BountyHunter.Thieves
                     entry.Tag.Unassign();
                     Debug.Log($"[CharacterScoreTags] Nobody plays {entry.Character}; it leaves the wall", this);
                 }
+            }
+        }
+
+        // Brings the dog and tag of a player who joined mid-game onto the wall, leaving the others as
+        // they are. When the game started with nobody, this hands the tags out for the first time.
+        public void Join(int player, IReadOnlyDictionary<int, string> chosen)
+        {
+            if (entries == null || chosen == null || !chosen.TryGetValue(player, out string character)) return;
+
+            if (!assigned)
+            {
+                Assign(chosen);
+                return;
+            }
+
+            Entry entry = Array.Find(entries, e => e != null && e.Tag != null && e.Character == character);
+            if (entry == null) return;
+
+            if (entry.Dog != null) entry.Dog.SetActive(true);
+            entry.Tag.AssignPlayer(player);
+            Debug.Log($"[CharacterScoreTags] {character}'s tag joins the wall for player {player}", this);
+        }
+
+        // The player's tag goes back to no money, for a new customer taking over the player.
+        public void ClearScore(int player)
+        {
+            if (entries == null) return;
+
+            foreach (Entry entry in entries)
+            {
+                if (entry != null && entry.Tag != null && entry.Tag.InPlay && entry.Tag.PlayerNumber == player) entry.Tag.ClearScore();
             }
         }
 

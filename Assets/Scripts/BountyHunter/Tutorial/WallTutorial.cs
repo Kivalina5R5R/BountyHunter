@@ -64,6 +64,12 @@ namespace BountyHunter.Thieves
 
         private static bool IsThai => GameLanguage.IsThai;
 
+        // The gap between the card's rows, and the line spacing (TextMesh Pro's, in hundredths of
+        // an em) within a rule that wraps, per language.
+        private const float RuleGap = 14f;
+        private const float ThaiWrapSpacing = -45f;
+        private const float EnglishWrapSpacing = -15f;
+
         public float BriefSeconds => briefSeconds;
 
         private void Awake()
@@ -184,7 +190,7 @@ namespace BountyHunter.Thieves
             back.raycastTarget = false;
             var list = box.GetComponent<VerticalLayoutGroup>();
             list.padding = new RectOffset(28, 28, 18, 18);
-            list.spacing = 8f;
+            list.spacing = RuleGap;
             list.childAlignment = TextAnchor.MiddleCenter;
             list.childControlWidth = true;
             list.childControlHeight = true;
@@ -192,12 +198,14 @@ namespace BountyHunter.Thieves
             card = box;
 
             Label(rect, IsThai ? page.ThaiHeading : page.EnglishHeading, textSize * 1.35f, headingColour, TextAlignmentOptions.Center);
-            foreach (TutorialLine line in page.Lines) Rule(rect, line);
+            bool anyIcon = System.Array.Exists(page.Lines, line => line.Icon != null);
+            foreach (TutorialLine line in page.Lines) Rule(rect, line, anyIcon);
             countdown = Label(rect, string.Empty, textSize * 0.9f, countdownColour, TextAlignmentOptions.Center);
         }
 
-        // One mechanic: its icon (if any) beside its line in the language shown.
-        private void Rule(RectTransform parent, TutorialLine line)
+        // One mechanic: its icon (if any) beside its line in the language shown. On a card with icons, a
+        // line without one keeps an empty space where it would be, so every line's words start level.
+        private void Rule(RectTransform parent, TutorialLine line, bool iconColumn)
         {
             var row = new GameObject("Rule", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             row.layer = parent.gameObject.layer;
@@ -210,22 +218,27 @@ namespace BountyHunter.Thieves
             across.childForceExpandWidth = false;
             across.childForceExpandHeight = false;
 
-            if (line.Icon != null)
+            if (iconColumn)
             {
                 var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                 icon.layer = row.layer;
                 icon.transform.SetParent(row.transform, false);
                 var picture = icon.GetComponent<Image>();
                 picture.sprite = line.Icon;
+                picture.enabled = line.Icon != null;
                 picture.preserveAspect = true;
                 picture.raycastTarget = false;
                 var size = icon.GetComponent<LayoutElement>();
                 size.preferredWidth = textSize * 2.2f;
-                size.preferredHeight = textSize * 2.2f;
+                // An empty slot only holds the words' place across; it adds no height to the row.
+                size.preferredHeight = line.Icon != null ? textSize * 2.2f : 0f;
             }
 
             TMP_Text words = Label((RectTransform)row.transform, IsThai ? line.Thai : line.English, textSize, textColour, TextAlignmentOptions.Left);
             words.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            // A rule that wraps keeps its lines close, well inside the gap between rules (the Thai
+            // font's lines stand much taller than the English one's).
+            words.lineSpacing = IsThai ? ThaiWrapSpacing : EnglishWrapSpacing;
         }
 
         private TMP_Text Label(RectTransform parent, string text, float size, Color colour, TextAlignmentOptions alignment)

@@ -24,8 +24,9 @@ namespace BountyHunter.Thieves.EditorTools
         private const string WheelPointer = Art + "LuckyWheelPointer.png";
         // What the wheel landed on is written on this banner in the wall's font and its outlined material.
         private const string CaptionBack = Art + "LuckyWheelCaptionBack.png";
-        private const string Font = "Assets/Front/BebasNeue-Regular SDF.asset";
+        private const string WallFont = "Assets/Front/BebasNeue-Regular SDF.asset";
         private const string FontMaterial = "Assets/Front/BebasNeue-Regular SDF - Outline.mat";
+        private const string ThaiFont = "Assets/Front/NotoSansThai-Bold.ttf";
         // The mystery box lying on the floor, and the light behind it.
         private const string MysteryBox = Art + "MysteryBox.png";
         private const string BoxGlow = Art + "MysteryBoxGlow.png";
@@ -116,8 +117,9 @@ namespace BountyHunter.Thieves.EditorTools
             changed |= Fill(fields, "mysteryBox", AssetDatabase.LoadAssetAtPath<Sprite>(MysteryBox));
             changed |= Fill(fields, "boxGlow", AssetDatabase.LoadAssetAtPath<Sprite>(BoxGlow));
             changed |= Fill(fields, "captionBack", AssetDatabase.LoadAssetAtPath<Sprite>(CaptionBack));
-            changed |= Fill(fields, "font", AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Font));
+            changed |= Fill(fields, "font", AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(WallFont));
             changed |= Fill(fields, "fontMaterial", AssetDatabase.LoadAssetAtPath<Material>(FontMaterial));
+            changed |= Fill(fields, "thaiFont", AssetDatabase.LoadAssetAtPath<Font>(ThaiFont));
             changed |= FillList(fields, "resultIcons", ResultIcons);
             changed |= FillList(fields, "sparkles", Sparkles);
             changed |= Fill(fields, "selectRing", AssetDatabase.LoadAssetAtPath<Sprite>(SelectRing));

@@ -24,6 +24,13 @@ namespace BountyHunter.Thieves
         private readonly (int First, int Last)[] cuts;
 
         private Texture2D[] loaded;
+        // Moved on by every Load and Unload, so a load that was unloaded meanwhile knows to stop.
+        private int loadTicket;
+        private bool holdingQuiet;
+
+        // How many clips are loading, and the background loading priority from before the first.
+        private static int quietHolders;
+        private static ThreadPriority priorityBeforeQuiet;
 
         // cuts: stretches of frames to skip while playing, each from its first to its last frame.
         public TransitionClip(string name, int pages, int frames, params (int First, int Last)[] cuts)
@@ -45,44 +52,85 @@ namespace BountyHunter.Thieves
         // One frame's width against its height.
         public float Aspect => IsLoaded ? loaded[0].width * Rows / (float)(loaded[0].height * Columns) : 1f;
 
-        // Loads the pages without holding up the game; a missing page is logged and
-        // leaves it unloaded, so the caller goes without the film.
+        // Loads the pages without holding up the game: one page at a time, with background loading
+        // turned down while any clip loads, so a page is never more than a little work on a frame. A
+        // missing page is logged and leaves it unloaded, so the caller goes without the film. Unload
+        // while it runs stops it, and the pages it had are let go.
         public IEnumerator Load()
         {
             if (IsLoaded || IsLoading) yield break;
 
             IsLoading = true;
+            int ticket = ++loadTicket;
+            HoldQuietLoading();
             var textures = new Texture2D[pages];
             for (int i = 0; i < pages; i++)
             {
                 ResourceRequest page = Resources.LoadAsync<Texture2D>($"{Folder}{name}_{i}");
                 yield return page;
                 textures[i] = page.asset as Texture2D;
-                if (textures[i] != null) continue;
+                if (ticket != loadTicket)
+                {
+                    Release(textures);
+                    yield break;
+                }
 
-                Debug.LogError($"[TransitionClip] Page {i} of {name} is missing");
-                IsLoading = false;
-                yield break;
+                if (textures[i] == null)
+                {
+                    Debug.LogError($"[TransitionClip] Page {i} of {name} is missing");
+                    Release(textures);
+                    IsLoading = false;
+                    ReleaseQuietLoading();
+                    yield break;
+                }
+
+                // A frame between pages, so their last bits of work do not pile onto one frame.
+                yield return null;
             }
 
             loaded = textures;
             IsLoaded = true;
             IsLoading = false;
+            ReleaseQuietLoading();
         }
 
         public void Unload()
         {
+            loadTicket++;
             IsLoaded = false;
             IsLoading = false;
-            if (loaded != null)
-            {
-                foreach (Texture2D page in loaded)
-                {
-                    if (page != null) Resources.UnloadAsset(page);
-                }
-            }
-
+            ReleaseQuietLoading();
+            Release(loaded);
             loaded = null;
+        }
+
+        private static void Release(Texture2D[] textures)
+        {
+            if (textures == null) return;
+            foreach (Texture2D page in textures)
+            {
+                if (page != null) Resources.UnloadAsset(page);
+            }
+        }
+
+        // The pages are huge (tens of MB each), so while any clip loads, Unity's background loading
+        // runs at low priority: less of each frame goes to it, and the game keeps its frame rate.
+        private void HoldQuietLoading()
+        {
+            if (holdingQuiet) return;
+            holdingQuiet = true;
+            if (quietHolders++ == 0)
+            {
+                priorityBeforeQuiet = Application.backgroundLoadingPriority;
+                Application.backgroundLoadingPriority = ThreadPriority.Low;
+            }
+        }
+
+        private void ReleaseQuietLoading()
+        {
+            if (!holdingQuiet) return;
+            holdingQuiet = false;
+            if (--quietHolders == 0) Application.backgroundLoadingPriority = priorityBeforeQuiet;
         }
 
         // seconds moved on past any cut it falls in (unchanged when it is in none).

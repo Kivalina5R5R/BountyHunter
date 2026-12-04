@@ -9,6 +9,7 @@ namespace BountyHunter.Thieves
     // and with the dogs' pictures away the score tags move to their spots on the Boss Wall
     // (BossScoreTagSpots), taking each spot's place and size and its spot for the leader's star,
     // each with its character's face by the name. A tag with no spot stays across where it is, level with the highest tag.
+    // Tags nobody plays yet are placed too (they stay off), ready for a player joining mid-game.
     // Only what was showing is put away, so PutBack restores exactly that.
     public sealed class BossStaging
     {
@@ -97,7 +98,7 @@ namespace BountyHunter.Thieves
             for (int i = 0; i < scoreTags.Length; i++)
             {
                 PlayerScoreTag tag = scoreTags[i];
-                if (tag == null || !tag.InPlay) continue;
+                if (tag == null) continue;
                 Transform place = tag.transform;
                 linedUp.Add((tag, place.position, place.localScale));
                 if (tagSpots != null && tagSpots.TryGetSpot(i, out RectTransform spot, out RectTransform star))

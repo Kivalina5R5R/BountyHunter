@@ -26,7 +26,10 @@ namespace BountyHunter.Thieves
     // always as it first comes in, but sneaking (after a catch or its smoke bomb) only with a player
     // within sneakSeenWithin. Its skill: a
     // smoke bomb (smokeRadius, smokeSeconds) when a player comes within smokeWhenPlayerWithin, the
-    // first after smokeFirstAt and then every smokeEvery.
+    // first after smokeFirstAt and then every smokeEvery; and the blackout (VaultBlackout: warned on
+    // the wall first, a light switch to stand on to end it), during which it cannot be caught at all
+    // and is seen only in a player's glow or under a switch's lamp.
+
     // Lasers pass across the floor from edge to edge, one pass at a time (VaultLasers); the boss touching one shakes it,
     // and sets the alarm off (it is seen for revealSeconds, the wall's edge glows red once) at most once
     // every alarmCooldownSeconds. A few passers-by stroll about to pass for (NpcCrowd; grabbing one
@@ -116,6 +119,10 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0.2f)] private float smokeRadius = 1.15f;
         [SerializeField, Min(0.5f)] private float smokeSeconds = 6f;
 
+        [Header("Blackout")]
+        [SerializeField] private VaultBlackout.Settings blackoutSettings = new VaultBlackout.Settings();
+
+
         [Header("Lasers")]
         // Two upright beams passing left or right, one lying beam passing up or down: each crosses
         // the floor once and is gone for a while, at its own times so they seldom come together.
@@ -162,6 +169,8 @@ namespace BountyHunter.Thieves
         private Image wallSheet;
         private VaultBoss boss;
         private VaultLasers laserBeams;
+        private VaultBlackout blackout;
+
         private SpriteRenderer ring;
         private MaterialPropertyBlock ringBlock;
         private float startedAt;
@@ -184,6 +193,10 @@ namespace BountyHunter.Thieves
         // back in one, whatever it looks like.
         public event Action SmokeBurst;
         public event Action CameBack;
+        // The wall warned that the lights go out soon; the lights went out (false) or came back (true).
+        public event Action LightsWarned;
+        public event Action<bool> LightsChanged;
+
 
         // The steal ring (0 to 1), and whether the boss is on the diamond filling it.
         public float Stolen => Mathf.Clamp01(stolen);
@@ -222,7 +235,13 @@ namespace BountyHunter.Thieves
             BuildDiamond();
             laserBeams = VaultLasers.Create(transform, areaMin, areaMax, laserPasses, laserWidth, laserColour, LaserOrder);
             built.Add(laserBeams.gameObject);
+            blackout = VaultBlackout.Create(transform, blackoutSettings, areaMax - areaMin, Diamond, playerSpawner, wallBackground, damageFont, damageMaterial,
+                stealRing, radialFill);
+            blackout.Warned += OnLightsWarned;
+            blackout.LightsChanged += OnLightsChanged;
+            built.Add(blackout.gameObject);
             PutBossDown();
+
             if (npcs != null) npcs.Begin();
             if (timer != null) timer.SetHeading(phaseHeading);
             Debug.Log("[BossVault] The vault is open", this);
@@ -233,6 +252,8 @@ namespace BountyHunter.Thieves
         {
             startedAt = Time.time + arriveAfterSeconds;
             nextSmokeAt = startedAt + smokeFirstAt;
+            if (blackout != null) blackout.StartSchedule(startedAt);
+
             if (timer != null) timer.StartCountdown(phaseHeading, phaseSeconds);
         }
 
@@ -278,7 +299,9 @@ namespace BountyHunter.Thieves
             built.Clear();
             wallFrame.Clear();
             laserBeams = null;
+            blackout = null;
             ring = null;
+
             if (timer != null) timer.Stop();
             if (npcs != null)
             {
@@ -299,9 +322,12 @@ namespace BountyHunter.Thieves
         {
             smokes.RemoveAll(smoke => smoke == null);
             UseSkills();
+            if (blackout != null) blackout.Tick();
             Lasers();
             Steal();
             boss.Seen = CanSee();
+            boss.Catchable = blackout == null || !blackout.Dark;
+
             ShowWallFrame();
         }
 
@@ -314,6 +340,8 @@ namespace BountyHunter.Thieves
             }
 
             if (Time.time < revealedUntil || Flat(at, Diamond) <= alwaysSeenNear) return true;
+            if (blackout != null && blackout.Dark) return blackout.Lit(at);
+
             if (!boss.Sneaking) return true;
 
             return players.TryGetNearest(at, out _, out float nearest) && nearest <= sneakSeenWithin;
@@ -365,7 +393,20 @@ namespace BountyHunter.Thieves
             return false;
         }
 
+        private void OnLightsWarned()
+        {
+            LightsWarned?.Invoke();
+        }
+
+        // No laser shows in the dark.
+        private void OnLightsChanged(bool on)
+        {
+            if (laserBeams != null) laserBeams.SetShown(on);
+            LightsChanged?.Invoke(on);
+        }
+
         // The boss touching a beam shakes it every time, and sets the alarm off unless it just rang.
+
         private void Lasers()
         {
             int beam = laserBeams.HitBy(boss.Position, laserReach, out float along);
@@ -398,7 +439,9 @@ namespace BountyHunter.Thieves
         {
             stealing = false;
             if (boss != null) boss.Freeze();
+            if (blackout != null) blackout.Stop();
             if (timer != null) timer.Stop();
+
             if (!skipping) PayEveryone(diamondStolen ? -stolenFine : securedReward);
             string outcome = diamondStolen ? "The diamond is stolen" : "The vault is secured";
             float elapsed = Time.time - (startedAt - arriveAfterSeconds);

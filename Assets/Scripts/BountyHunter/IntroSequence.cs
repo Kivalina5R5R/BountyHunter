@@ -36,7 +36,7 @@ namespace BountyHunter.Thieves
         // The intro wall; the character cards come out once it is idling.
         [SerializeField] private IntroShow introShow;
         [SerializeField] private FloorCountdown countdown;
-        // Its players are locked in when the game starts, so a tag connecting later stays out.
+        // Its players are locked in when the game starts; later tags join through MidGameJoins.
         [SerializeField] private UWBPlayerSpawner playerSpawner;
         // The wall's score tags, handed to the players by the characters they picked.
         [SerializeField] private CharacterScoreTags scoreTags;
@@ -223,7 +223,8 @@ namespace BountyHunter.Thieves
             if (rounds != null) rounds.Reveal();
         }
 
-        // The players who picked a character play; tags that connect from now on are kept out. When
+        // The players who picked a character play; tags that connect from now on wait for
+        // MidGameJoins to let them in. When
         // the game was started by key with nobody having picked, everyone online plays.
         private void LockPlayers()
         {

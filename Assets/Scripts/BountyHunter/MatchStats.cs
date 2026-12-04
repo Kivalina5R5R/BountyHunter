@@ -52,6 +52,18 @@ namespace BountyHunter.Thieves
             return Seconds(a).CompareTo(Seconds(b));
         }
 
+        // For a player who joins mid-game (or takes over another's number): no catches, and as slow as
+        // the slowest in the mini games so far, so missing them never wins a tie.
+        public void StartOver(int player)
+        {
+            bossCatches.Remove(player);
+            thievesCaught.Remove(player);
+            answerSeconds.Remove(player);
+            float slowest = 0f;
+            foreach (float seconds in answerSeconds.Values) slowest = Mathf.Max(slowest, seconds);
+            answerSeconds[player] = slowest;
+        }
+
         private void OnThievesCaught(UWBPlayerController player, int count)
         {
             if (player == null) return;

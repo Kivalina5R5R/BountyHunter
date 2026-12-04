@@ -7,32 +7,44 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using Random = UnityEngine.Random;
+
 
 namespace BountyHunter.Thieves
 {
     // The Most Wanted boss chase, played after the last map and before the result (MapSwitcher's
-    // finale). First its entrance, entranceSeconds with the wall reading BOSS CHASE!: pigeon feathers
-    // blow across the floor and wall (BossFeatherShower). As they go, on the floor a cloud of smoke
-    // puffs up and the boss shows in it and steps out (the smoke bomb's arrival), then up to
-    // chaseSeconds of chasing in touchesToCatch rounds. Each round the boss throws a smoke bomb and
-    // splits into several bodies that look and run the same (BossSplit), as many as there are players
-    // plus the round's number (at least leastCountedPlayers count, between fewestBodies and
-    // mostBodies). A player who touches a copy has it burst into water over them and pays shotFine (or
-    // what they have). Touching the real one, the only one that shoots its water gun (warning circles
-    // all over the floor, shotFine too), is a catch: it pays catchReward, the copies go in smoke and the
-    // next round starts. The last catch stops the clock: the boss is
-    // caught in a scuffle, every player earns goodEndReward, and the game waits outroSeconds (BossFinale
-    // then plays the Good End). When the time runs out
-    // first, the copies go, the boss runs off the floor and the result comes once it is gone. The wall
-    // shows the catches so far on its board (BossChaseBoard), or as the clock's heading without one
-    // (headingFormat). There are no passers-by, so nobody is mistaken for the boss. The rooftop's own
-    // hiding spots (rooftopSpots) are laid out as the chase begins, only as scenery: the boss never hides.
-    // It plays on the boss's own rooftop: its floor picture and its wall (the Boss Wall prefab, with a police
-    // helicopter flying past behind the buildings), the stage's own wall pieces put away meanwhile.
-    // In Simulation mode, for trying it out, 1 makes the real boss shoot.
+    // finale; boss phase 2, Balance Note v4: escape to the helicopter). First its entrance,
+    // entranceSeconds with the wall reading BOSS CHASE!: pigeon feathers blow across the floor and wall
+    // (BossFeatherShower). As they go, on the floor a cloud of smoke puffs up and the boss shows in it
+    // and steps out (the smoke bomb's arrival), then up to chaseSeconds of chasing. The helicopter
+    // hovering on the wall casts its shadow on the floor (HelicopterShadow); the boss makes for it
+    // round the players (as for the diamond in the vault) and standing in it (within climbRadius of its
+    // middle) fills the climb ring over climbSeconds (off it, the ring drains over climbDrainSeconds);
+    // a full ring and it climbs aboard: the Bad End. Every shadowMovesEvery the helicopter flies over to
+    // a spot at least shadowClearOfPlayers from every player (else as far from them as it can), its
+    // shadow gliding across the floor at shadowGlideSpeed, and the climb starts over once it is there.
+    // The boss walks at approachSpeed, sneaking at sneakSpeed after a touch or its smoke bomb (seen
+    // then only within sneakSeenWithin of a player, always within alwaysSeenNear of the shadow, never
+    // inside its smoke), throws a smoke bomb when a player comes within smokeWhenPlayerWithin (the
+    // first after smokeFirstAt, then every smokeEvery), and shoots its water gun at players huddled together (shotFine each). A touch pays the player
+    // catchReward and the boss vanishes in smoke and comes back at a spot along the edge away from the
+    // players; the last of touchesToCatch touches cuffs it instead (BossEscort): the player leads it to
+    // the one police car that drives in, the farther one. Delivered, the leader earns catchReward too and
+    // the boss is caught in a scuffle: every player earns goodEndReward, and the game waits outroSeconds
+    // (BossFinale then plays the Good End). Should it break free, it vanishes to a spot away from the
+    // players and a single touch cuffs it again. When the time runs out first (even mid-escort), the
+    // boss runs off the floor: the Bad End, which costs nobody anything. The wall shows the touches so
+    // far on its board (BossChaseBoard), or as the clock's heading without one (headingFormat). There
+    // are no passers-by. The rooftop's own hiding spots (rooftopSpots) are laid out as the chase begins,
+    // only as scenery. It plays on the boss's own rooftop: its floor picture and its wall (the Boss Wall
+    // prefab, with a police helicopter hovering behind the buildings), the stage's own wall pieces put
+    // away meanwhile. In Simulation mode, for trying it out, 1 makes the boss shoot.
     // Console lines start with [BossChase].
     public sealed class BossChase : StageInterlude
     {
+        // The smoke bomb's cloud over the characters (the boss 10, players 20), as in the vault.
+        private const int SmokeOrder = 21;
+
         [SerializeField] private UWBPlayerSpawner playerSpawner;
         [SerializeField] private PlayerScoreTag[] scoreTags;
         // Its footfalls while it runs and the dust it kicks up, as for the thieves; either may be left empty.
@@ -90,28 +102,53 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0.5f)] private float entranceSeconds = 4.5f;
         [SerializeField, Min(1f)] private float chaseSeconds = 70f;
         [SerializeField, Min(0f)] private float outroSeconds = 5f;
-        // How many times the real boss must be caught: one a round.
+        // How many touches it takes: the last cuffs the boss.
         [SerializeField, Min(1)] private int touchesToCatch = 3;
         // {0} catches so far, {1} touchesToCatch.
         [SerializeField] private string headingFormat = "BOSS CHASE! {0}/{1}";
         // Most it waits for the boss to run off the floor before the result comes anyway.
         [SerializeField, Min(0.5f)] private float mostRunOffSeconds = 5f;
 
-        [Header("Splitting")]
-        // Bodies in a round, the real one included: the players in play (at least leastCountedPlayers)
-        // plus the round's number, kept in this range.
-        [SerializeField, Min(0)] private int leastCountedPlayers = 2;
-        [SerializeField, Min(1)] private int fewestBodies = 3;
-        [SerializeField, Min(1)] private int mostBodies = 8;
-        // With up to this many players the copies run at slowCopyShare of the real one's speed.
-        [SerializeField, Min(0)] private int slowCopiesUpToPlayers = 2;
-        [SerializeField, Range(0.3f, 1f)] private float slowCopyShare = 0.85f;
+        [Header("Helicopter shadow")]
+        // The shadow's picture (Assets/ART/BG/MapBoss/P2/HelicopterShadow.png; a soft stand-in is drawn
+        // while empty), its width and shade, and the vault's steal ring for its climb ring, drawn with
+        // the radial fill.
+        [SerializeField] private Sprite shadowPicture;
+        [SerializeField, Min(0.2f)] private float shadowWidth = 6.8f;
+        [SerializeField] private Color shadowColour = new Color(0f, 0f, 0f, 0.55f);
+        [SerializeField, Min(0.1f)] private float shadowGlideSpeed = 2.5f;
+        [SerializeField] private Sprite climbRing;
+        [SerializeField] private Material radialFill;
+        [SerializeField] private Color climbColour = new Color(1f, 0.25f, 0.2f, 1f);
+        [SerializeField, Min(0.1f)] private float climbRadius = 0.45f;
+        [SerializeField, Min(0.5f)] private float climbSeconds = 4f;
+        [SerializeField, Min(1f)] private float climbDrainSeconds = 24f;
+        [SerializeField, Min(1f)] private float shadowMovesEvery = 12f;
+        [SerializeField, Min(0f)] private float shadowClearOfPlayers = 2.5f;
+        // Spots for the shadow and the boss's coming back are this far in from the floor's edge.
+        [SerializeField, Min(0f)] private float edgeInset = 0.5f;
+
+        [Header("Boss on the rooftop")]
+        // The vault's numbers (BossVault): its speeds, when it can be seen, and its smoke bomb.
+        [SerializeField, Min(0.1f)] private float approachSpeed = 0.95f;
+        [SerializeField, Min(0.1f)] private float sneakSpeed = 0.7f;
+        [SerializeField, Min(0f)] private float sneakSeenWithin = 1.8f;
+        [SerializeField, Min(0f)] private float alwaysSeenNear = 1.2f;
+        [SerializeField, Min(0f)] private float smokeFirstAt = 7f;
+        [SerializeField] private Vector2 smokeEvery = new Vector2(9f, 13f);
+        [SerializeField, Min(0f)] private float smokeWhenPlayerWithin = 2.5f;
+        [SerializeField, Min(0.2f)] private float smokeRadius = 1.15f;
+        [SerializeField, Min(0.5f)] private float smokeSeconds = 6f;
+
+        [Header("Handcuffs")]
+        // The market's handcuffs and police car (PoliceCuffs), for the last touch.
+        [SerializeField] private BossEscort.Settings escortSettings = new BossEscort.Settings();
 
         [Header("Money")]
         [SerializeField, Min(0)] private int catchReward = 30;
         // Paid to every player when the boss is caught (the Good End); the Bad End pays nothing.
         [SerializeField, Min(0)] private int goodEndReward = 20;
-        // For being hit by its water and for touching a copy.
+        // For being hit by its water.
         [SerializeField, Min(0)] private int shotFine = 5;
         [SerializeField] private Color gainColor = new Color(1f, 0.82f, 0.25f, 1f);
         [SerializeField] private Color damageColor = new Color(1f, 0.22f, 0.16f, 1f);
@@ -122,7 +159,9 @@ namespace BountyHunter.Thieves
         private BossMove shootMove;
         private BossMove smokeMove;
         private BossController chased;
-        private BossSplit split;
+        private HelicopterShadow shadow;
+        private BossEscort escort;
+        private readonly List<VaultSmoke> smokes = new List<VaultSmoke>();
         private SpawnerPlayerLocator players;
         private bool skipping;
         private bool ready;
@@ -131,9 +170,13 @@ namespace BountyHunter.Thieves
         private BossStaging staging;
         private BossHelicopter hovering;
         private int touches;
-        // For the playtest numbers: when this round's bodies came out, and the copies touched since.
-        private float roundStartedAt;
-        private int copiesTouched;
+        private bool delivered;
+        private float climbed;
+        private float shadowMovesAt;
+        private float nextSmokeAt;
+        // For the playtest numbers: when the chase started, and how often the cuffs broke.
+        private float chaseStartedAt;
+        private int breakFrees;
         private ScenePreload.Ticket preparation;
 
         // Moments for its sounds (BossSfx): the boss put on the floor (its own moves are heard through
@@ -143,11 +186,9 @@ namespace BountyHunter.Thieves
         public event Action<BossHelicopter> HelicopterFlying;
         public event Action EntranceStarted;
         public event Action BossCaught;
-        // A player's touch of the real boss, for the tie-breaks at the result.
+        // A player's touch of the boss, for the tie-breaks at the result.
         public event Action<UWBPlayerController> BossCatch;
         public event Action BossRunningOff;
-        // A copy burst into water over the player who touched it.
-        public event Action CopyBurst;
 
         private void Awake()
         {
@@ -209,7 +250,9 @@ namespace BountyHunter.Thieves
         {
             skipping = false;
             touches = 0;
-            copiesTouched = 0;
+            delivered = false;
+            climbed = 0f;
+            breakFrees = 0;
             MakeMoves();
             ready = !walkMove.IsEmpty;
             if (!ready)
@@ -219,10 +262,11 @@ namespace BountyHunter.Thieves
             }
 
             LayOutRooftopSpots();
-            split = new BossSplit(players, boss, transform, areaMin, areaMax, (spot, share) => MakeBody("Boss Copy", spot, null, share));
-            split.CopyTouched += OnCopyTouched;
-            chased = MakeBody("Boss", Middle(), shootMove, 1f);
-            split.Follow(chased);
+            chased = MakeBody("Boss", Middle(), shootMove);
+            shadow = HelicopterShadow.Create(transform, shadowPicture, shadowWidth, shadowColour, shadowGlideSpeed, climbRadius, climbRing, radialFill, climbColour);
+            shadow.gameObject.SetActive(false);
+            chased.HeadFor(() => shadow.Position, approachSpeed, sneakSpeed);
+            chased.ShootsAtHuddlesOnly = true;
             chased.Touched += OnTouched;
             chased.Shot += OnShot;
             BossOnFloor?.Invoke(chased);
@@ -231,10 +275,9 @@ namespace BountyHunter.Thieves
             Debug.Log("[BossChase] The boss is on the floor", this);
         }
 
-        // The boss or a copy of it, the same but for the gun (shooting null for a copy) and the speed.
-        private BossController MakeBody(string bodyName, Vector3 at, BossMove shooting, float runShare)
+        private BossController MakeBody(string bodyName, Vector3 at, BossMove shooting)
         {
-            BossController body = BossController.Create(bodyName, at, transform, boss, walkMove, shooting, smokeMove, players, split, areaMin, areaMax, runShare);
+            BossController body = BossController.Create(bodyName, at, transform, boss, walkMove, shooting, smokeMove, players, null, areaMin, areaMax);
             if (dustSprites != null && dustSprites.Length > 0) body.gameObject.AddComponent<DustTrail>().Initialize(dustSprites, body.Picture);
             if (sounds != null) body.gameObject.AddComponent<Footsteps>().Initialize(sounds, body.Picture);
             return body;
@@ -257,22 +300,19 @@ namespace BountyHunter.Thieves
             EntranceStarted?.Invoke();
             yield return Until(start + entranceSeconds);
             chased.ArriveAt(middle);
-            Debug.Log("[BossChase] The feathers settle; the boss appears in a cloud of smoke", this);
+            shadow.gameObject.SetActive(true);
+            shadow.PlaceAt(SpotAwayFromPlayers(shadowClearOfPlayers, middle));
+            shadowMovesAt = Time.time + shadowMovesEvery;
+            chaseStartedAt = Time.time;
+            nextSmokeAt = Time.time + smokeFirstAt;
+            Debug.Log($"[BossChase] The feathers settle; the boss appears in a cloud of smoke ({PlayersInPlay()} players)", this);
             float timeUp = start + entranceSeconds + chaseSeconds;
-            bool hasSplit = false;
-            while (Time.time < timeUp && !skipping && !Caught)
+            while (Time.time < timeUp && !skipping && !Caught && climbed < 1f)
             {
-                // Out of its entrance's smoke, it throws a bomb and splits for the first round.
-                if (!hasSplit && chased.IsRunning)
-                {
-                    hasSplit = true;
-                    StartRound(true);
-                }
-
+                PlayFrame();
                 yield return null;
             }
 
-            split.PuffAway();
             ClearWater();
             if (Caught)
             {
@@ -280,6 +320,7 @@ namespace BountyHunter.Thieves
                 yield break;
             }
 
+            StopEscort();
             // Skipped: it just stops, without the run off and its sound under what plays next.
             if (skipping)
             {
@@ -288,26 +329,151 @@ namespace BountyHunter.Thieves
                 yield break;
             }
 
+            if (timer != null) timer.Stop();
+            if (climbed >= 1f)
+            {
+                yield return PlayClimbedAway();
+                yield break;
+            }
+
             chased.RunOff();
             BossRunningOff?.Invoke();
+            Debug.Log($"[BossChase] Time is up at {Time.time - chaseStartedAt:0.0}s: the boss gets away (Bad End), {touches}/{touchesToCatch} touches, cuffs broke {breakFrees} times", this);
             float giveUp = Time.time + mostRunOffSeconds;
             while (!chased.HasLeft && Time.time < giveUp && !skipping) yield return null;
-            Debug.Log($"[BossChase] The boss got away at {Time.realtimeSinceStartup:0.0}s: Bad End, {touches}/{touchesToCatch} catches, {copiesTouched} copies touched in the last round", this);
         }
 
-        // The boss vanishes in smoke (throwing the bomb first, or at once after a touch), and all the
-        // round's bodies come out of theirs together.
-        private void StartRound(bool thrown)
+        // One frame of the chase.
+        private void PlayFrame()
         {
-            chased.VanishThenArrive(thrown, () =>
+            smokes.RemoveAll(smoke => smoke == null);
+            bool inShadow = Climb();
+            // Never while the boss stands in it: it only flies on once the boss is off it (caught, or
+            // gone off by itself).
+            if (Time.time >= shadowMovesAt && !inShadow) MoveShadow();
+
+            UseSmokeBomb();
+            chased.Seen = CanSee();
+        }
+
+        // In the shadow (free, and the helicopter not moving) the boss climbs; off it the climb slips
+        // back slowly. True while it stands in the shadow.
+
+        private bool Climb()
+        {
+
+            bool inShadow = chased.IsRunning && !shadow.Gliding && SpawnerPlayerLocator.FlatDistance(chased.Position, shadow.Position) <= climbRadius;
+            climbed = inShadow ? climbed + Time.deltaTime / climbSeconds : Mathf.Max(0f, climbed - Time.deltaTime / climbDrainSeconds);
+            shadow.ShowClimb(climbed);
+            return inShadow;
+        }
+
+
+        // The helicopter flies over somewhere new, clear of the players, and the climb starts over.
+        private void MoveShadow()
+        {
+            Vector3 spot = SpotAwayFromPlayers(shadowClearOfPlayers, shadow.Position);
+            shadow.GlideTo(spot);
+            climbed = 0f;
+            shadowMovesAt = Time.time + shadowMovesEvery;
+            Debug.Log($"[BossChase] The helicopter flies over to ({spot.x:0.0}, {spot.z:0.0}) at {Time.time - chaseStartedAt:0.0}s", this);
+        }
+
+        // Whether the boss can be seen, as in the vault: never inside its smoke, always near the
+        // shadow or in handcuffs, and sneaking only with a player close.
+        private bool CanSee()
+        {
+            Vector3 at = chased.Position;
+            foreach (VaultSmoke smoke in smokes)
             {
-                int inPlay = PlayersInPlay();
-                int bodies = Mathf.Clamp(Mathf.Max(inPlay, leastCountedPlayers) + touches + 1, fewestBodies, mostBodies);
-                roundStartedAt = Time.time;
-                copiesTouched = 0;
-                Debug.Log($"[BossChase] Round {touches + 1}: {bodies} bodies for {inPlay} players", this);
-                return split.Scatter(bodies, inPlay <= slowCopiesUpToPlayers ? slowCopyShare : 1f);
-            });
+                if (smoke.Covers(at)) return false;
+            }
+
+            if (chased.IsCuffed || !chased.Sneaking) return true;
+            if (SpawnerPlayerLocator.FlatDistance(at, shadow.Position) <= alwaysSeenNear) return true;
+
+            return players.TryGetNearest(at, out _, out float nearest) && nearest <= sneakSeenWithin;
+        }
+
+        // The smoke bomb, when a player comes close while it walks.
+        private void UseSmokeBomb()
+        {
+            if (!chased.IsRunning || Time.time < nextSmokeAt) return;
+            if (!players.TryGetNearest(chased.Position, out _, out float nearest) || nearest > smokeWhenPlayerWithin) return;
+
+            nextSmokeAt = Time.time + Random.Range(smokeEvery.x, Mathf.Max(smokeEvery.x, smokeEvery.y));
+            smokes.Add(VaultSmoke.Throw(transform, chased.Position, smokeRadius, smokeSeconds, SmokeOrder));
+            chased.Sneak();
+            chased.Moments.RaiseSmokeBurst();
+            Debug.Log("[BossChase] The boss throws a smoke bomb", this);
+        }
+
+        // Of random spots the boss can walk right onto (not on avoid), the first at least clear of every
+        // player, else the one furthest from them.
+
+        private Vector3 SpotAwayFromPlayers(float clear, Vector3 avoid)
+        {
+            Vector3 best = Middle();
+            float bestRoom = float.MinValue;
+            for (int i = 0; i < 40; i++)
+            {
+                Vector3 spot = chased.RandomSpot();
+
+                if (SpawnerPlayerLocator.FlatDistance(spot, avoid) < clear * 0.5f) continue;
+
+                float room = players.TryGetNearest(spot, out _, out float nearest) ? nearest : float.MaxValue;
+                if (room >= clear) return spot;
+                if (room <= bestRoom) continue;
+                bestRoom = room;
+                best = spot;
+            }
+
+            return best;
+        }
+
+        // A spot along the floor's edge (edgeInset in) clear of the players, else the furthest from them.
+        private Vector3 EdgeAwayFromPlayers()
+        {
+            Vector3 best = Middle();
+            float bestRoom = float.MinValue;
+            for (int i = 0; i < 40; i++)
+            {
+                Vector3 spot = chased.OnFloor(RandomEdgePoint());
+                float room = players.TryGetNearest(spot, out _, out float nearest) ? nearest : float.MaxValue;
+                if (room >= shadowClearOfPlayers) return spot;
+                if (room <= bestRoom) continue;
+                bestRoom = room;
+                best = spot;
+            }
+
+            return best;
+        }
+
+        private Vector3 RandomEdgePoint()
+        {
+            float minX = areaMin.x + edgeInset;
+            float maxX = areaMax.x - edgeInset;
+            float minZ = areaMin.y + edgeInset;
+            float maxZ = areaMax.y - edgeInset;
+            switch (Random.Range(0, 4))
+            {
+                case 0: return new Vector3(minX, 0f, Random.Range(minZ, maxZ));
+                case 1: return new Vector3(maxX, 0f, Random.Range(minZ, maxZ));
+                case 2: return new Vector3(Random.Range(minX, maxX), 0f, minZ);
+                default: return new Vector3(Random.Range(minX, maxX), 0f, maxZ);
+            }
+        }
+
+        // The boss climbed aboard: it goes up in a puff of smoke and the helicopter flies off.
+        private IEnumerator PlayClimbedAway()
+        {
+            smokes.Add(VaultSmoke.Throw(transform, chased.Position, smokeRadius * 0.7f, 1.2f, SmokeOrder));
+            chased.Finish();
+            chased.gameObject.SetActive(false);
+            shadow.FlyAway();
+            BossRunningOff?.Invoke();
+            Debug.Log($"[BossChase] The boss climbs aboard the helicopter at {Time.time - chaseStartedAt:0.0}s: Bad End, {touches}/{touchesToCatch} touches, cuffs broke {breakFrees} times", this);
+            yield return Until(Time.time + Mathf.Min(mostRunOffSeconds, 1.5f));
         }
 
         private int PlayersInPlay()
@@ -323,8 +489,9 @@ namespace BountyHunter.Thieves
             return count;
         }
 
-        // Whether the boss was caught (the Good End); false while the chase runs or once it got away.
-        public bool Caught => touches >= touchesToCatch;
+        // Whether the boss was handed over at the police car (the Good End); false while the chase runs
+        // or once it got away.
+        public bool Caught => delivered;
 
         // The clock stops, the boss is caught in a scuffle and everyone earns the Good End's reward,
         // then a pause before the Good End (BossFinale).
@@ -335,7 +502,7 @@ namespace BountyHunter.Thieves
             CatchBrawl.Play(chased.transform.position, catchBrawl, transform);
             BossCaught?.Invoke();
             PayEveryone(goodEndReward);
-            Debug.Log($"[BossChase] The boss is caught at {Time.realtimeSinceStartup:0.0}s: Good End, everyone +{goodEndReward}$", this);
+            Debug.Log($"[BossChase] The boss is caught at {Time.time - chaseStartedAt:0.0}s: Good End, everyone +{goodEndReward}$, cuffs broke {breakFrees} times", this);
             float caughtAt = Time.time;
             yield return Until(caughtAt + CatchBrawl.StampSeconds);
             chased.gameObject.SetActive(false);
@@ -363,17 +530,19 @@ namespace BountyHunter.Thieves
             StopAllCoroutines();
             if (tutorial != null) tutorial.Clear();
             ClearWater();
+            StopEscort();
             if (wallFeathers != null) Destroy(wallFeathers.gameObject);
             wallFeathers = null;
             foreach (BossFeatherShower shower in GetComponentsInChildren<BossFeatherShower>()) Destroy(shower.gameObject);
-            if (split != null)
+            foreach (SpriteFadeOut cloud in GetComponentsInChildren<SpriteFadeOut>()) Destroy(cloud.gameObject);
+            foreach (VaultSmoke smoke in smokes)
             {
-                split.CopyTouched -= OnCopyTouched;
-                split.PuffAway();
-                split = null;
+                if (smoke != null) Destroy(smoke.gameObject);
             }
 
-            foreach (SpriteFadeOut cloud in GetComponentsInChildren<SpriteFadeOut>()) Destroy(cloud.gameObject);
+            smokes.Clear();
+            if (shadow != null) Destroy(shadow.gameObject);
+            shadow = null;
             if (chased != null)
             {
                 chased.Touched -= OnTouched;
@@ -458,33 +627,70 @@ namespace BountyHunter.Thieves
             return new Vector3((areaMin.x + areaMax.x) * 0.5f, 0f, (areaMin.y + areaMax.y) * 0.5f);
         }
 
-        // A copy burst into water over the player.
-        private void OnCopyTouched(UWBPlayerController player)
-        {
-            copiesTouched++;
-            CopyBurst?.Invoke();
-            Debug.Log($"[BossChase] Player {player.PlayerId} touches a copy ({copiesTouched} this round)", this);
-            OnShot(player);
-        }
-
+        // A touch before the last pays and sends the boss away in smoke to the edge; the last (and any
+        // after the cuffs broke) cuffs it.
         private void OnTouched(BossController touched, UWBPlayerController player)
         {
-            if (Caught) return;
+            if (Caught || escort != null) return;
 
             BossCatch?.Invoke(player);
-            touches++;
-            split.PuffAway();
-            if (!Caught) StartRound(false);
+            if (touches < touchesToCatch) touches++;
             if (timer != null) timer.SetHeading(Heading());
             if (board != null) board.SetCaught(Mathf.Min(touches, touchesToCatch));
-            Debug.Log($"[BossChase] Catch {touches}/{touchesToCatch} after {Time.time - roundStartedAt:0.0}s, {copiesTouched} copies touched", this);
+            if (touches >= touchesToCatch)
+            {
+                StartEscort(player);
+                return;
+            }
 
+            chased.Sneak();
+            chased.VanishThenArrive(false, EdgeAwayFromPlayers);
+            Debug.Log($"[BossChase] Touch {touches}/{touchesToCatch} at {Time.time - chaseStartedAt:0.0}s", this);
+            Pay(player, catchReward);
+        }
+
+        private void StartEscort(UWBPlayerController player)
+        {
+            escort = BossEscort.Begin(transform, escortSettings, chased, player);
+            escort.Delivered += OnDelivered;
+            escort.BrokeFree += OnBrokeFree;
+            Debug.Log($"[BossChase] Player {player.PlayerId} cuffs the boss at {Time.time - chaseStartedAt:0.0}s", this);
+        }
+
+        private void StopEscort()
+        {
+            if (escort == null) return;
+
+            escort.Delivered -= OnDelivered;
+            escort.BrokeFree -= OnBrokeFree;
+            Destroy(escort.gameObject);
+            escort = null;
+        }
+
+        // Handed over: the leader is paid and the boss is caught (the Good End plays from Run).
+        private void OnDelivered(UWBPlayerController leader)
+        {
+            delivered = true;
+            Pay(leader, catchReward);
+        }
+
+        // Out of the cuffs, it vanishes to a spot away from the players; the next touch cuffs it again.
+        private void OnBrokeFree()
+        {
+            breakFrees++;
+            StopEscort();
+            chased.Sneak();
+            chased.VanishThenArrive(false, () => SpotAwayFromPlayers(shadowClearOfPlayers, shadow.Position));
+        }
+
+        private void Pay(UWBPlayerController player, int amount)
+        {
             PlayerScoreTag tag = TagOf(player);
-            if (tag == null || catchReward <= 0) return;
+            if (tag == null || amount <= 0) return;
 
-            tag.SetScore(tag.Score + catchReward);
-            FloorDamage.Play(player.transform.position, $"+{catchReward}$", gainColor, damageFont, damageMaterial, transform);
-            Debug.Log($"[BossChase] Player {player.PlayerId} touches the boss: +{catchReward}$ (total {tag.Score}$)", this);
+            tag.SetScore(tag.Score + amount);
+            FloorDamage.Play(player.transform.position, $"+{amount}$", gainColor, damageFont, damageMaterial, transform);
+            Debug.Log($"[BossChase] Player {player.PlayerId}: +{amount}$ (total {tag.Score}$)", this);
         }
 
         private void OnShot(UWBPlayerController player)

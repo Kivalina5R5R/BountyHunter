@@ -6,18 +6,23 @@ using Random = UnityEngine.Random;
 
 namespace BountyHunter.Thieves
 {
-    // One body of the Most Wanted boss on the floor: the real one, or one of the copies it splits into
-    // (BossSplit), which are the same in every way but two: only the real one has the water gun, and
-    // a copy can be made to run slower (runShare). It keeps one action going at a time (each in its own
-    // class, moving the boss through BossBody): it arrives in a cloud of smoke (BossSmokeBomb), then
-    // runs about (BossRun), and the real one stands and shoots now and then (BossShooting: the first
-    // time after firstShotSeconds, then every shootEverySeconds).
+    // The Most Wanted boss on the floor (boss phase 2). It keeps one action going at a time (each in
+    // its own class, moving the boss through BossBody): it arrives in a cloud of smoke (BossSmokeBomb),
+    // then runs about (BossRun) or, given a spot to head for (HeadFor), makes for it (BossClimb); with a
+    // water gun it stands and shoots now and then (BossShooting: the first time after
+    // firstShotSeconds, then every shootEverySeconds; with ShootsAtHuddlesOnly only while two players
+    // stand within huddleRadius). Cuffed, it trails behind a player (BossLed) until freed.
+    // Whether it can be seen is its owner's call (Seen); it fades in and out while it walks or shoots.
+
     // It can be touched while it runs or shoots, not in its smoke nor for exitGraceSeconds after
     // stepping out of it, so nobody gains by waiting where it comes out. Touched says who; whoever
     // made it decides what that means (BossChase).
     // Its pictures lie flat on the floor like the thieves'.
     public sealed class BossController : MonoBehaviour
     {
+        private const float FadeSeconds = 0.15f;
+
+
         private readonly List<UWBPlayerController> nearPlayers = new List<UWBPlayerController>();
         private readonly BossMoments moments = new BossMoments();
 
@@ -27,6 +32,11 @@ namespace BountyHunter.Thieves
         private BossShooting shooting;
         private BossSmokeBomb smokeBomb;
         private BossRunOff runOff;
+        private BossLed led;
+        // Made for a spot when given one (HeadFor); else it runs about.
+        private BossClimb climb;
+        private float shown = 1f;
+
         // What it is doing now; null while it stands still (before its entrance, after the chase).
         private IBossAction doing;
         private float shootAt;
@@ -43,12 +53,30 @@ namespace BountyHunter.Thieves
         // Gone off the floor after RunOff.
         public bool HasLeft { get; private set; }
 
-        // Out of its smoke and running about.
-        public bool IsRunning => doing == run;
+        // Out of its smoke and running about (or making for its spot).
+        public bool IsRunning => doing != null && (doing == climb || doing == run);
+
+        // Led in handcuffs now.
+        public bool IsCuffed => doing == led;
+
+        // Sneaking (after a catch or its smoke bomb) while it makes for its spot.
+        public bool Sneaking => climb != null && climb.Sneaking;
+
+        // Whether the players can see it (its owner decides each frame).
+        public bool Seen { get; set; } = true;
+
+        // Shoots only while two players huddle together.
+        public bool ShootsAtHuddlesOnly { get; set; }
+
 
         public Vector3 Position => body.Position;
 
+        // A random spot it can walk right onto: edgeMargin in from the edges (its head on the floor)
+        // and out of the corners.
+        public Vector3 RandomSpot() => body.RandomSpot();
+
         // The spot nearest to this one where it can stand (its head on the floor, out of the corners).
+
         public Vector3 OnFloor(Vector3 spot) => body.KeepOnFloor(spot);
 
         // Its picture (off while it is out of sight, between clouds).
@@ -78,6 +106,8 @@ namespace BountyHunter.Thieves
             if (shoot != null && !shoot.IsEmpty) boss.shooting = new BossShooting(body, shoot, player => boss.Shot?.Invoke(player), boss.moments);
             boss.smokeBomb = new BossSmokeBomb(body, smoke, boss.moments);
             boss.runOff = new BossRunOff(body);
+            boss.led = new BossLed(body);
+
             body.Position = position;
             boss.Stand();
             animator.Body.enabled = false;
@@ -115,7 +145,29 @@ namespace BountyHunter.Thieves
             doing = smokeBomb;
         }
 
-        // Gone for good in a puff of smoke where it is (a copy, once the real one is caught).
+        // From now on it makes for target (asked for every frame) at approachSpeed, or sneakSpeed
+        // after Sneak, rather than running about.
+        public void HeadFor(Func<Vector3> target, float approachSpeed, float sneakSpeed)
+        {
+            climb = new BossClimb(body, target, approachSpeed, sneakSpeed);
+        }
+
+        // From now on it sneaks to its spot.
+        public void Sneak()
+        {
+            climb?.Sneak();
+        }
+
+        // Handcuffed: it trails leash metres behind leader until freed (VanishThenArrive) or stopped.
+        public void Cuff(Transform leader, float leash)
+        {
+            doing?.Stop();
+            led.Begin(leader, leash);
+            doing = led;
+        }
+
+        // Gone for good in a puff of smoke where it is.
+
         public void PuffAway()
         {
             doing?.Stop();
@@ -152,7 +204,9 @@ namespace BountyHunter.Thieves
 
         private void Update()
         {
+            ShowSeen();
             if (doing == null) return;
+
             // Credit a player who already reached it before this frame's movement.
             if (CheckTouches()) return;
 
@@ -176,7 +230,8 @@ namespace BountyHunter.Thieves
             }
 
             if (CheckTouches()) return;
-            if (IsRunning && shooting != null && Time.time >= shootAt) Shoot();
+            if (IsRunning && shooting != null && Time.time >= shootAt && (!ShootsAtHuddlesOnly || shooting.SeesHuddle())) Shoot();
+
         }
 
         private void OnDestroy()
@@ -194,9 +249,33 @@ namespace BountyHunter.Thieves
 
         private void StartRunning()
         {
+            if (climb != null)
+            {
+                climb.Begin();
+                doing = climb;
+                return;
+            }
+
             run.Begin();
             doing = run;
         }
+
+        // Fades out while unseen as it walks or shoots; in anything else (its smoke, cuffs) it shows.
+        private void ShowSeen()
+        {
+            bool walking = IsRunning || (doing != null && doing == shooting);
+            if (!walking)
+            {
+                if (shown >= 1f) return;
+                shown = 1f;
+                body.SetAlpha(1f);
+                return;
+            }
+
+            shown = Mathf.MoveTowards(shown, Seen ? 1f : 0f, Time.deltaTime / FadeSeconds);
+            body.SetAlpha(shown);
+        }
+
 
         private void Shoot()
         {

@@ -12,7 +12,7 @@ namespace BountyHunter.Thieves
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text time;
         // Each stage's clock, stage 1 first; a stage past the end of the list uses the last one.
-        [SerializeField] private float[] secondsPerStage = { 120f, 120f, 120f };
+        [SerializeField] private float[] secondsPerStage = { 90f, 90f, 90f };
         // {0} is the stage (map) number.
         [SerializeField] private string titleFormat = "STAGE {0}";
         [SerializeField, Min(0f)] private float warningSeconds = 10f;

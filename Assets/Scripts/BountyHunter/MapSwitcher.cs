@@ -21,6 +21,8 @@ namespace BountyHunter.Thieves
     // floor with the stage's pieces left up (the score tags count along), and the result follows it.
     // With a boss transition set, the stage freezes the moment it ends (its clock, thieves and
     // passers-by stop where they are) and the wall plays the boss cut-in instead of the fade.
+    // A mini game or the finale that faults is logged and wound up, so the game goes on instead of
+    // staying dark; N and M wait while one is going in or out, until the next stage is in sight.
     [DefaultExecutionOrder(-100)]
     public sealed class MapSwitcher : MonoBehaviour
     {
@@ -81,10 +83,20 @@ namespace BountyHunter.Thieves
         private StageInterlude playing;
         // True while the stage is frozen under the boss cut-in.
         private bool frozen;
+        // From the start of the way into a mini game or the finale until the stage after it is in
+        // sight: N and M do nothing then (no second switch or mini game on top of this one).
+        private bool transitioning;
+        // Whether what is playing has begun; N before that is kept for when it does.
+        private bool begun;
+        private bool skipOnBegin;
+        // Set when a guarded run (Guarded) faulted.
+        private bool faulted;
 
         // Which map is on now (0 first), and when the game moves on to another one.
         public int CurrentMap => current;
         public event Action<int> MapSwitched;
+        // A mini game between maps is on, from its way in until it has paid out; not the finale.
+        public bool MiniGamePlaying => playing != null && playing != finale;
 
         private void Awake()
         {
@@ -116,8 +128,29 @@ namespace BountyHunter.Thieves
             if (Keyboard.current == null) return;
             if (Keyboard.current.mKey.wasPressedThisFrame) JumpToInterlude();
             if (!Keyboard.current.nKey.wasPressedThisFrame) return;
-            if (playing != null) playing.SkipStep();
-            else Advance(false);
+
+            if (playing != null) SkipPlayingStep();
+            else if (!transitioning) Advance(false);
+        }
+
+        // N while a mini game or the finale is on: on to its next step, or, before it has begun (on
+        // its way in), as soon as it begins.
+        private void SkipPlayingStep()
+        {
+            if (!begun)
+            {
+                skipOnBegin = true;
+                return;
+            }
+
+            try
+            {
+                playing.SkipStep();
+            }
+            catch (Exception fault)
+            {
+                Debug.LogException(fault, this);
+            }
         }
 
         // M, for trying the game out: ends the stage now and plays the next mini game, from this map
@@ -125,7 +158,7 @@ namespace BountyHunter.Thieves
         // Only once the game is under way (the clock lives on the game wall), never during the intro.
         private void JumpToInterlude()
         {
-            if (playing != null || (result != null && result.Ended) || maps == null) return;
+            if (playing != null || transitioning || (result != null && result.Ended) || maps == null) return;
             if (timer != null && !timer.isActiveAndEnabled) return;
 
             for (int map = current; map < maps.Length - 1; map++)
@@ -155,7 +188,7 @@ namespace BountyHunter.Thieves
         // result once the last map is done.
         private void Advance(bool withInterlude)
         {
-            if (playing != null || (result != null && result.Ended)) return;
+            if (playing != null || transitioning || (result != null && result.Ended)) return;
             bool lastMap = maps == null || maps.Length < 2 || current == maps.Length - 1;
             if (lastMap && finale != null && !finalePlayed && GameUnderWay())
             {
@@ -182,8 +215,11 @@ namespace BountyHunter.Thieves
         // The mini game after the current map, between two fades, then the next map.
         private IEnumerator PlayThenSwitch(StageInterlude interlude)
         {
-            yield return Enter(interlude);
-            yield return interlude.Run();
+            transitioning = true;
+            bool started = false;
+            yield return Enter(interlude, ok => started = ok);
+            // One that failed to set up is not run (it could wait for ever); it is wound up at once.
+            if (started) yield return Guarded(interlude.Run());
 
             // Back to the stage while the screen is covered (by the mini game's own way out, or dark):
             // its pieces come back on first, so the mini game can hand them what it settled (the
@@ -192,6 +228,7 @@ namespace BountyHunter.Thieves
             if (way != null && way.WipesOver && interlude.WallPanel != null)
             {
                 yield return WipeOff(interlude, way);
+                transitioning = false;
                 yield break;
             }
 
@@ -207,7 +244,7 @@ namespace BountyHunter.Thieves
             }
 
             SetStagePieces(true);
-            interlude.End();
+            EndSafely(interlude);
             playing = null;
             current = (current + 1) % maps.Length;
             SwitchTo(maps[current]);
@@ -223,6 +260,7 @@ namespace BountyHunter.Thieves
             }
 
             if (rounds != null) rounds.Reveal();
+            transitioning = false;
         }
 
         // The way out starts wiping the mini game's wall panel off at once, the stage's wall pieces
@@ -240,8 +278,9 @@ namespace BountyHunter.Thieves
             current = (current + 1) % maps.Length;
             SwitchTo(maps[current]);
             yield return wipe;
-            interlude.End();
+            EndSafely(interlude);
             playing = null;
+
             if (curtain != null) yield return curtain.OpenFloor(fadeInSeconds);
             if (rounds != null) rounds.Reveal();
         }
@@ -257,25 +296,35 @@ namespace BountyHunter.Thieves
         {
             playing = finale;
             finalePlayed = true;
+            begun = false;
+            skipOnBegin = false;
+            transitioning = true;
             bool cutIn = bossTransition != null && bossTransition.IsSetUp;
             if (cutIn) yield return CoverWithCutIn();
             else if (curtain != null) yield return curtain.Close(fadeOutSeconds);
+
             if (timer != null) timer.Stop();
             if (rounds != null) rounds.ClearFloor();
             // The stage is gone from the floor, so nothing is left to act; time runs again for the chase.
             Unfreeze();
-            // A fault setting it up must not leave the screen dark: it is logged and the game goes on.
-            yield return finale.Prepare();
-            try
+            // Ended some other way (R) on the way in: the finale is not played at all.
+            if (GameEndedMeanwhile())
             {
-                finale.Begin();
-            }
-            catch (Exception fault)
-            {
-                Debug.LogException(fault, this);
+                yield return GiveUpFinale(cutIn);
+                yield break;
             }
 
+            // A fault setting it up must not leave the screen dark: it is logged and the game goes on.
+            yield return Guarded(finale.Prepare());
+            if (GameEndedMeanwhile())
+            {
+                yield return GiveUpFinale(cutIn);
+                yield break;
+            }
+
+            bool started = TryBegin(finale);
             Debug.Log($"[MapSwitcher] {finale.name} plays", this);
+
             if (cutIn)
             {
                 if (curtain != null) StartCoroutine(curtain.OpenFloor(fadeInSeconds));
@@ -286,12 +335,106 @@ namespace BountyHunter.Thieves
                 yield return curtain.Open(fadeInSeconds);
             }
 
-            yield return finale.Run();
-
-            // The result fades the screen out itself.
+            if (started) yield return Guarded(finale.Run());
             playing = null;
-            if (result != null) result.TryEndGame();
-            finale.End();
+            // The finale is wound up in the dark before the result comes up, so putting the stage's
+            // floor and pieces back cannot show over the result. Ended some other way (R) meanwhile,
+            // the result is already up and keeps the screen.
+            if (!GameEndedMeanwhile() && curtain != null && !curtain.IsClosed) yield return curtain.Close(fadeOutSeconds);
+            EndSafely(finale);
+            // Whatever froze the game for a film is over.
+            Time.timeScale = 1f;
+            transitioning = false;
+            if (result != null && !result.TryEndGame()) result.KeepResultLook();
+        }
+
+        private bool GameEndedMeanwhile()
+        {
+            return result != null && result.Ended;
+        }
+
+        // The game ended (R) before the finale began: the cut-in leaves the result in sight and the
+        // finale's preparation is undone.
+        private IEnumerator GiveUpFinale(bool cutIn)
+        {
+            Unfreeze();
+            if (cutIn) yield return bossTransition.Close();
+            EndSafely(finale);
+            playing = null;
+            transitioning = false;
+            if (result != null) result.KeepResultLook();
+        }
+
+        // Begins interlude, keeping a fault from stopping the game; true when it began. An N pressed
+        // on its way in is passed on now.
+        private bool TryBegin(StageInterlude interlude)
+        {
+            begun = true;
+            try
+            {
+                interlude.Begin();
+                if (skipOnBegin) interlude.SkipStep();
+                return true;
+            }
+            catch (Exception fault)
+            {
+                Debug.LogException(fault, this);
+                return false;
+            }
+            finally
+            {
+                skipOnBegin = false;
+            }
+        }
+
+        private void EndSafely(StageInterlude interlude)
+        {
+            try
+            {
+                interlude.End();
+            }
+            catch (Exception fault)
+            {
+                Debug.LogException(fault, this);
+            }
+        }
+
+        // Runs routine (and every routine it waits on) as it is, but a fault anywhere in it is logged
+        // and ends the whole of it as if it had finished; faulted tells afterwards.
+        private IEnumerator Guarded(IEnumerator routine)
+        {
+            faulted = false;
+            yield return Steps(routine);
+        }
+
+        private IEnumerator Steps(IEnumerator routine)
+        {
+            while (true)
+            {
+                bool more;
+                try
+                {
+                    more = routine.MoveNext();
+                }
+                catch (Exception fault)
+                {
+                    Debug.LogException(fault, this);
+                    faulted = true;
+                    more = false;
+                }
+
+                if (!more) yield break;
+
+                if (routine.Current is IEnumerator inner)
+                {
+                    yield return Steps(inner);
+                    if (faulted) yield break;
+                }
+                else
+                {
+                    yield return routine.Current;
+                }
+            }
         }
 
         // Freezes the stage where it is and plays the boss cut-in on the wall until it covers it, the
@@ -319,9 +462,12 @@ namespace BountyHunter.Thieves
         // Into a mini game: its cut-in covers the wall (the floor fading dark under it) or the screen
         // fades to black, the stage is cleared and the mini game set up out of sight, then the cut-in
         // goes back out (the floor coming back in step) or the screen fades in.
-        private IEnumerator Enter(StageInterlude interlude)
+        private IEnumerator Enter(StageInterlude interlude, Action<bool> started)
         {
             playing = interlude;
+            begun = false;
+            skipOnBegin = false;
+
             WallTransition way = interlude.EntryTransition;
             if (way != null)
             {
@@ -337,9 +483,10 @@ namespace BountyHunter.Thieves
             if (timer != null) timer.Stop();
             if (rounds != null) rounds.ClearFloor();
             SetStagePieces(false);
-            yield return interlude.Prepare();
-            interlude.Begin();
+            yield return Guarded(interlude.Prepare());
+            started(TryBegin(interlude));
             Debug.Log($"[MapSwitcher] {interlude.name} plays", this);
+
             if (way != null)
             {
                 yield return way.Hold();

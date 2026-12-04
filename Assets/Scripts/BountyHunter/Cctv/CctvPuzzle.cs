@@ -132,7 +132,9 @@ namespace BountyHunter.Thieves
             // The bins are as many as the prefabs have; the camera and the floor should have the same.
             int binCount = Mathf.Min(wall.BinCount, floor.BinCount);
             if (wall.BinCount != floor.BinCount) Debug.LogWarning($"[CctvPuzzle] Cctv Wall has {wall.BinCount} bins but Cctv Floor has {floor.BinCount}; only the first {binCount} are used", this);
-            int thieves = Mathf.Min(wall.ThiefCount, thiefBodies.Length, binCount - 1);
+            // Empty slots in the list are left out (PickCast), so they do not count.
+            int bodies = Array.FindAll(thiefBodies, body => body != null).Length;
+            int thieves = Mathf.Min(wall.ThiefCount, bodies, binCount - 1);
             var maker = new CctvClipMaker(random, firstHopSeconds, speedUp, hopGapSeconds, enterStagger, enterSeconds, endHoldSeconds);
             clip = maker.Make(binCount, thieves, hops);
             PickCast(thieves);

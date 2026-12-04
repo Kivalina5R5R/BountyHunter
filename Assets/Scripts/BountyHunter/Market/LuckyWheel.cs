@@ -85,9 +85,24 @@ namespace BountyHunter.Thieves
             "Every player gets a stun gun",
             "The police cars drive to new spots",
         };
-        // Lettered like the wall's other words: the font and its outlined material, on this banner.
+        // The same in Thai, shown while the game is in Thai (GameLanguage).
+        [SerializeField] private string[] thaiResultTitles =
+        {
+            "เพิ่มที่ซ่อน",
+            "ปืนช็อตไฟฟ้าทุกคน",
+            "รถตำรวจย้ายที่",
+        };
+        [SerializeField] private string[] thaiResultLines =
+        {
+            "มีกล่องซ่อนตัวโผล่เพิ่มมาชั่วคราว",
+            "ผู้เล่นทุกคนได้ปืนช็อตไฟฟ้า",
+            "รถตำรวจขับไปจอดที่จุดใหม่",
+        };
+        // Lettered like the wall's other words: the font and its outlined material (thaiFont in Thai),
+        // on this banner.
         [SerializeField] private TMP_FontAsset font;
         [SerializeField] private Material fontMaterial;
+        [SerializeField] private Font thaiFont;
         [SerializeField] private Sprite captionBack;
         // What lies on the floor: the mystery box (the wheel when empty), drawn as it is, about as big
         // as a thief (they stand about 0.66 m) and still inside the ring that fills as a player stands on it.
@@ -175,11 +190,11 @@ namespace BountyHunter.Thieves
             Color colour = resultColours != null && index < resultColours.Length ? resultColours[index] : Color.white;
             Debug.Log($"[LuckyWheel] Player {(player != null ? player.PlayerId : 0)} spins the wheel: {result}", this);
             int segment = segments != null && index < segments.Length ? segments[index] : index;
-            string title = resultTitles != null && index < resultTitles.Length ? resultTitles[index] : result.ToString();
-            string line = resultLines != null && index < resultLines.Length ? resultLines[index] : "";
+            var words = new LuckyWheelWords(WordsAt(resultTitles, index, result.ToString()), WordsAt(resultLines, index, ""),
+                WordsAt(thaiResultTitles, index, ""), WordsAt(thaiResultLines, index, ""));
             if (wall != null)
             {
-                LuckyWheelSpin.Play(wall, wheel, pointer, icon, segment, ResultCount, spinSeconds, colour, title, line, captionBack, font, fontMaterial,
+                LuckyWheelSpin.Play(wall, wheel, pointer, icon, segment, ResultCount, spinSeconds, colour, words, captionBack, font, fontMaterial, thaiFont,
                     () => Apply(result, player));
             }
             else
@@ -188,6 +203,11 @@ namespace BountyHunter.Thieves
                 Apply(result, player);
             }
             comingBack = StartCoroutine(BringBoxBack());
+        }
+
+        private static string WordsAt(string[] list, int index, string otherwise)
+        {
+            return list != null && index < list.Length ? list[index] : otherwise;
         }
 
         private void Apply(LuckyWheelResult result, UWBPlayerController player)

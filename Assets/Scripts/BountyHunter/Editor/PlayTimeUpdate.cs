@@ -13,6 +13,9 @@ namespace BountyHunter.Thieves.EditorTools
     public static class PlayTimeUpdate
     {
         private const string CctvKey = "BountyHunter.PlayTimes.Cctv40.v2";
+        private const string BalanceV4Key = "BountyHunter.Balance.v4";
+        private const string ShadowSizeKey = "BountyHunter.HelicopterShadow.Size.v2";
+
 
         static PlayTimeUpdate()
         {
@@ -35,6 +38,81 @@ namespace BountyHunter.Thieves.EditorTools
 
                 EditorPrefs.SetBool(CctvKey, true);
             }
+
+            if (!EditorPrefs.GetBool(BalanceV4Key, false))
+            {
+                MoveToBalanceV4();
+                EditorPrefs.SetBool(BalanceV4Key, true);
+            }
+
+            var chase = Object.FindFirstObjectByType<BossChase>(FindObjectsInactive.Include);
+            if (chase != null && !EditorPrefs.GetBool(ShadowSizeKey, false))
+            {
+                // The helicopter's shadow came at 2.2, 2.4 and 3.4 m across; playtesting wanted it bigger still.
+                if (Move(chase, ("shadowWidth", new[] { 2.2f, 2.4f, 3.4f }, 6.8f)))
+                {
+                    EditorSceneManager.MarkSceneDirty(chase.gameObject.scene);
+                    Debug.Log("[PlayTimeUpdate] The helicopter's shadow is 6.8 m across; save the scene to keep it.");
+                }
+
+                EditorPrefs.SetBool(ShadowSizeKey, true);
+            }
+
+        }
+
+        // Balance Note v4: stages of 90 s, at least two thieves with more for quick catches (up to six
+        // on a full floor, so six posters), and posters and thieves replaced sooner.
+        private static void MoveToBalanceV4()
+        {
+            bool changed = false;
+            Object scene = null;
+            var timer = Object.FindFirstObjectByType<StageTimer>(FindObjectsInactive.Include);
+            if (timer != null && MoveEach(timer, "secondsPerStage", 120f, 90f))
+            {
+                changed = true;
+                scene = timer;
+            }
+
+            var rounds = Object.FindFirstObjectByType<BountyRounds>(FindObjectsInactive.Include);
+            if (rounds != null && Move(rounds, ("fewestThieves", new[] { 1f }, 2f), ("mostThieves", new[] { 5f }, 6f),
+                    ("newPosterDelay", new[] { 1.5f }, 0.5f), ("newThiefWithin", new[] { 3f }, 1.5f)))
+            {
+                changed = true;
+                scene = rounds;
+            }
+
+            var board = Object.FindFirstObjectByType<WantedBoard>(FindObjectsInactive.Include);
+            if (board != null && Move(board, ("mostShown", new[] { 5f }, 6f)))
+            {
+                changed = true;
+                scene = board;
+            }
+
+            if (!changed) return;
+
+            EditorSceneManager.MarkSceneDirty(((Component)scene).gameObject.scene);
+            Debug.Log("[PlayTimeUpdate] Balance v4: stages of 90 s, 2 to 6 thieves; save the scene to keep it.");
+        }
+
+        // Every entry of a list of numbers still at was becomes now; true when any did.
+        private static bool MoveEach(Object target, string field, float was, float now)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty list = serialized.FindProperty(field);
+            if (list == null || !list.isArray) return false;
+
+            bool changed = false;
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                SerializedProperty entry = list.GetArrayElementAtIndex(i);
+                if (!Mathf.Approximately(entry.floatValue, was)) continue;
+
+                entry.floatValue = now;
+                changed = true;
+            }
+
+            if (changed) serialized.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
         }
 
         // Sets each field to its new value if it still has one of its old ones (whole numbers too).

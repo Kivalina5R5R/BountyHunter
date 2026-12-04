@@ -62,18 +62,31 @@ namespace BountyHunter.Thieves
             // The boss's escape film may have left the screen dark already.
             if (curtain != null && !curtain.IsClosed) yield return curtain.Close(fadeOutSeconds);
 
-            if (hideOnResult != null)
-            {
-                foreach (GameObject piece in hideOnResult)
-                {
-                    if (piece != null) piece.SetActive(false);
-                }
-            }
-
+            HideStagePieces();
             ShowResultFloor();
             if (result != null && scoreTags != null) result.Show(scoreTags.Standings());
             Debug.Log("[ResultSequence] Results are up", this);
             if (curtain != null) yield return curtain.Open(fadeInSeconds);
+        }
+
+        // Once the game is over, puts the result's look back (the stage's pieces away, the result's
+        // floor) after something winding up late brought the stage's back, as the finale does.
+        public void KeepResultLook()
+        {
+            if (!ended) return;
+
+            HideStagePieces();
+            ShowResultFloor();
+        }
+
+        private void HideStagePieces()
+        {
+            if (hideOnResult == null) return;
+
+            foreach (GameObject piece in hideOnResult)
+            {
+                if (piece != null) piece.SetActive(false);
+            }
         }
 
         private void ShowResultFloor()

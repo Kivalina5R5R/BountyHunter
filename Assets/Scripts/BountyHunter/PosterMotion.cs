@@ -12,6 +12,10 @@ namespace BountyHunter.Thieves
     [RequireComponent(typeof(CanvasGroup))]
     public sealed class PosterMotion : MonoBehaviour
     {
+        // How long the poster jolts under the stamp.
+        private const float JoltSeconds = 0.18f;
+
+
         [Header("Pin")]
         // Pin head width and its distance below the poster's top edge, as parts of the poster.
         [SerializeField, Range(0.05f, 0.3f)] private float pinSize = 0.13f;
@@ -45,12 +49,19 @@ namespace BountyHunter.Thieves
         // Where the poster belongs; one still unrolling or swinging follows it when it changes.
         private Vector2 home;
         private float tilt;
+        // When a poster being torn down is off the board.
+        private float goneAt = float.MinValue;
+
 
         // The stamp hitting the poster, and the poster coming off the board.
         public event System.Action Stamped;
         public event System.Action Dropping;
 
+        // How long until a poster being stamped or torn down is off the board (0 for one that is not).
+        public float SecondsUntilGone => Mathf.Max(0f, goneAt - Time.time);
+
         // The poster's size in the layer's units.
+
         private Vector2 Size => Vector2.Scale(rect.rect.size, shownScale);
 
         // From the pin down to the poster's centre, in the layer's units.
@@ -117,7 +128,9 @@ namespace BountyHunter.Thieves
 
             Stop();
             StayWhereItHangs();
+            goneAt = Time.time + stampSeconds + JoltSeconds + stampHoldSeconds + dropSeconds;
             playing = StartCoroutine(CaughtRoutine());
+
         }
 
         // Tears the poster down without a stamp.
@@ -127,7 +140,9 @@ namespace BountyHunter.Thieves
 
             Stop();
             StayWhereItHangs();
+            goneAt = Time.time + dropSeconds;
             playing = StartCoroutine(DropRoutine());
+
         }
 
         // Its home becomes where it hangs now. A slide it was told about may not have started yet
@@ -244,10 +259,10 @@ namespace BountyHunter.Thieves
             PosterSpecks.Ink(layer, layer.InverseTransformPoint(stamp.transform.position), stampColor, Size.x);
 
             // The poster jolts under the hit.
-            const float joltSeconds = 0.18f;
-            for (float time = 0f; time < joltSeconds; time += Time.deltaTime)
+            for (float time = 0f; time < JoltSeconds; time += Time.deltaTime)
             {
-                float u = time / joltSeconds;
+                float u = time / JoltSeconds;
+
                 float jolt = Mathf.Sin(u * Mathf.PI * 3f) * (1f - u);
                 Hang(point, tilt + jolt * 2.5f, 1f - Mathf.Abs(jolt) * 0.03f, 1f);
                 yield return null;

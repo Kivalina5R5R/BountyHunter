@@ -155,22 +155,48 @@ namespace BountyHunter.Thieves
                 CharacterCard card = FirstFreeCard();
                 if (card == null) return;
 
-                chosen[player.PlayerId] = card.Character;
-                if (card.isActiveAndEnabled) card.Take();
-                CharacterMarker.Show(player, MarkerFor(card.Character));
-                Debug.Log($"[CharacterSelect] Player {player.PlayerId} had not picked; given {card.Character}", this);
-                CharacterChosen?.Invoke(player.PlayerId, card.Character);
+                Give(player, card);
             }
+        }
+
+        // Gives a player joining mid-game a random character nobody plays (they keep the one they have,
+        // if any). False when every character is taken.
+        public bool PickAtRandom(UWBPlayerController player)
+        {
+            if (player == null || cards == null) return false;
+            if (chosen.ContainsKey(player.PlayerId)) return true;
+
+            List<CharacterCard> free = FreeCards();
+            if (free.Count == 0) return false;
+
+            Give(player, free[UnityEngine.Random.Range(0, free.Count)]);
+            return true;
+        }
+
+        private void Give(UWBPlayerController player, CharacterCard card)
+        {
+            chosen[player.PlayerId] = card.Character;
+            if (card.isActiveAndEnabled) card.Take();
+            CharacterMarker.Show(player, MarkerFor(card.Character));
+            Debug.Log($"[CharacterSelect] Player {player.PlayerId} had not picked; given {card.Character}", this);
+            CharacterChosen?.Invoke(player.PlayerId, card.Character);
         }
 
         private CharacterCard FirstFreeCard()
         {
+            List<CharacterCard> free = FreeCards();
+            return free.Count > 0 ? free[0] : null;
+        }
+
+        private List<CharacterCard> FreeCards()
+        {
+            var free = new List<CharacterCard>();
             foreach (CharacterCard card in cards)
             {
-                if (card != null && !card.Taken && !chosen.ContainsValue(card.Character)) return card;
+                if (card != null && !card.Taken && !chosen.ContainsValue(card.Character)) free.Add(card);
             }
 
-            return null;
+            return free;
         }
 
         // Left to right by column (cards less than half a metre apart sideways share one), far before near.

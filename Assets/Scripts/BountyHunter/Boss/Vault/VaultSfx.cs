@@ -7,7 +7,8 @@ namespace BountyHunter.Thieves
     // The vault's sounds (boss phase 1): the steal ring filling in step with its sound, the laser alarm,
     // the diamond stolen or kept safe (Assets/Audio/Mechanics), and the chase's own sounds for the boss
     // caught, its smoke and its coming back. Its coming back sounds the same whatever it looks like,
-    // and a disguise has no sound, so nothing gives it away. It listens to the vault rather than being
+    // and a disguise has no sound, so nothing gives it away. The siren warns of the blackout (the
+    // alarm's sound until the design team gives it its own). It listens to the vault rather than being
     // called; MechanicSfxAutoWire adds it and fills it in when the editor loads.
     public sealed class VaultSfx : MonoBehaviour
     {
@@ -27,6 +28,9 @@ namespace BountyHunter.Thieves
         [Header("The boss")]
         [SerializeField] private AudioClip alarm;
         [SerializeField, Range(0f, 1f)] private float alarmVolume = 0.46f;
+        [SerializeField] private AudioClip siren;
+        [SerializeField, Range(0f, 1f)] private float sirenVolume = 0.6f;
+
         [SerializeField] private AudioClip hit;
         [SerializeField, Range(0f, 1f)] private float hitVolume = 0.7f;
         [SerializeField] private AudioClip coin;
@@ -56,6 +60,8 @@ namespace BountyHunter.Thieves
             vault.BossBumped += OnBossBumped;
             vault.SmokeBurst += OnSmokeBurst;
             vault.CameBack += OnCameBack;
+            vault.LightsWarned += OnLightsWarned;
+
             vault.Ended += OnEnded;
         }
 
@@ -67,6 +73,8 @@ namespace BountyHunter.Thieves
                 vault.BossBumped -= OnBossBumped;
                 vault.SmokeBurst -= OnSmokeBurst;
                 vault.CameBack -= OnCameBack;
+                vault.LightsWarned -= OnLightsWarned;
+
                 vault.Ended -= OnEnded;
             }
 
@@ -79,6 +87,9 @@ namespace BountyHunter.Thieves
         }
 
         private void OnAlarmRang() => voices.Play(alarm, alarmVolume);
+
+        private void OnLightsWarned() => voices.Play(siren != null ? siren : alarm, sirenVolume);
+
 
         private void OnBossBumped(UWBPlayerController player)
         {

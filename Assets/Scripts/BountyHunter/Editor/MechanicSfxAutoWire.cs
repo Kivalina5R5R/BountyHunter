@@ -47,6 +47,9 @@ namespace BountyHunter.Thieves.EditorTools
             ("stolen", Mechanics + "SFX_Vault_Stolen.wav"),
             ("secured", Mechanics + "SFX_Vault_Secured.wav"),
             ("alarm", Mechanics + "SFX_Vault_Alarm.wav"),
+            // The blackout's siren: the alarm until the design team gives it its own.
+            ("siren", Mechanics + "SFX_Vault_Alarm.wav"),
+
             ("hit", Boss + "SFX_Boss_Hit.wav"),
             ("coin", Gameplay + "SFX_Coin.wav"),
             ("smoke", Boss + "SFX_Boss_Smoke.wav"),

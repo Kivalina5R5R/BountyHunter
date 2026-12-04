@@ -58,7 +58,7 @@ namespace BountyHunter.Thieves
         public string EnglishHeading => englishHeading;
         public TutorialLine[] Lines => lines;
 
-        // The design team's wording (Balance Notes v2 and v3), used until the scene sets its own.
+        // The design team's wording (Balance Notes v2 to v4), used until the scene sets its own.
         public static TutorialPage[] Defaults()
         {
             return new[]
@@ -76,10 +76,11 @@ namespace BountyHunter.Thieves
                     new TutorialLine("ส่ง 2 ตัว​พร้อมกัน ได้เงิน x1.5", "Deliver 2 at once for x1.5 money"),
                     new TutorialLine("ยืนที่​กล่อง​กลางสนาม เพื่อ​หมุน​วงล้อ", "Stand on the center box to spin the wheel")),
                 new TutorialPage(TutorialPart.BossVault, "บอส ช่วง 1: ห้องนิรภัย", "BOSS PHASE 1: VAULT",
-                    new TutorialLine("กัน​บอส​ไม่ให้​ยืน​บน​เพชร", "Keep the boss off the diamond")),
+                    new TutorialLine("กัน​บอส​ไม่ให้​ยืน​บน​เพชร", "Keep the boss off the diamond"),
+                    new TutorialLine("ไฟดับ ให้​เหยียบ​สวิตช์​เปิดไฟ ถึง​จะ​จับ​บอส​ได้", "Lights out? Stand on a switch: the boss can't be caught in the dark")),
                 new TutorialPage(TutorialPart.BossChase, "บอส ช่วง 2: ไล่ล่า", "BOSS PHASE 2: CHASE",
-                    new TutorialLine("บอส​แยกร่าง แตะ​ตัวจริง​ให้​ครบ 3 ครั้ง", "The boss splits up: touch the real one, 3 times"),
-                    new TutorialLine("แตะผิด​โดนน้ำ เสีย $5", "Touch a fake and it soaks you for $5"),
+                    new TutorialLine("แตะ​บอส 3 ครั้ง ครั้งที่ 3 ใส่​กุญแจมือ แล้ว​ลาก​ไป​ส่ง​รถตำรวจ", "Touch the boss 3 times, then lead it in handcuffs to the police car"),
+                    new TutorialLine("อย่าให้​บอส​ยืน​ใน​เงา​เฮลิคอปเตอร์", "Keep the boss out of the helicopter's shadow"),
                     new TutorialLine("หลบ​วงน้ำ​ของ​บอส", "Dodge the boss's water circles")),
             };
         }

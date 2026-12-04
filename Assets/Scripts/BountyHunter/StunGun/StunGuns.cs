@@ -154,6 +154,15 @@ namespace BountyHunter.Thieves
             guns.Clear();
         }
 
+        // Takes one player's gun away.
+        public void Disarm(UWBPlayerController player)
+        {
+            if (player == null || !guns.TryGetValue(player, out Gun gun)) return;
+
+            RemoveLook(gun);
+            guns.Remove(player);
+        }
+
         private void OnStageStarted(int stage)
         {
             DisarmAll();

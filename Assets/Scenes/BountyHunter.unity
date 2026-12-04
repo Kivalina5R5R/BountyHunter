@@ -919,13 +919,17 @@ MonoBehaviour:
   damageFont: {fileID: 11400000, guid: d4e98a79a56adb245b3f28d26d672faf, type: 2}
   damageMaterial: {fileID: 2100000, guid: ba7aada5ab4287b478f894e8210a4181, type: 2}
   thievesShort: 1
-  fewestThieves: 1
-  mostThieves: 5
+  fewestThieves: 2
+  mostThieves: 6
+  fastCatchSeconds: 10
+  surgeOverPlayers: 2
+  mostSurging: 5
+  fullFloorPlayers: 6
   crowdPlayers: 5
   postersAfterTitle: 0.2
   thiefAfterPoster: 0.5
-  newPosterDelay: 1.5
-  newThiefWithin: 3
+  newPosterDelay: 0.5
+  newThiefWithin: 1.5
   escapeRaiseSeconds: 10
   escapeRaise: 2
 --- !u!114 &156425236
@@ -1201,8 +1205,17 @@ MonoBehaviour:
   - Extra hiding boxes pop up for a while
   - Every player gets a stun gun
   - The police cars drive to new spots
+  thaiResultTitles:
+  - "\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19"
+  - "\u0E1B\u0E37\u0E19\u0E0A\u0E47\u0E2D\u0E15\u0E44\u0E1F\u0E1F\u0E49\u0E32\u0E17\u0E38\u0E01\u0E04\u0E19"
+  - "\u0E23\u0E16\u0E15\u0E33\u0E23\u0E27\u0E08\u0E22\u0E49\u0E32\u0E22\u0E17\u0E35\u0E48"
+  thaiResultLines:
+  - "\u0E21\u0E35\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E0B\u0E48\u0E2D\u0E19\u0E15\u0E31\u0E27\u0E42\u0E1C\u0E25\u0E48\u0E40\u0E1E\u0E34\u0E48\u0E21\u0E21\u0E32\u0E0A\u0E31\u0E48\u0E27\u0E04\u0E23\u0E32\u0E27"
+  - "\u0E1C\u0E39\u0E49\u0E40\u0E25\u0E48\u0E19\u0E17\u0E38\u0E01\u0E04\u0E19\u0E44\u0E14\u0E49\u0E1B\u0E37\u0E19\u0E0A\u0E47\u0E2D\u0E15\u0E44\u0E1F\u0E1F\u0E49\u0E32"
+  - "\u0E23\u0E16\u0E15\u0E33\u0E23\u0E27\u0E08\u0E02\u0E31\u0E1A\u0E44\u0E1B\u0E08\u0E2D\u0E14\u0E17\u0E35\u0E48\u0E08\u0E38\u0E14\u0E43\u0E2B\u0E21\u0E48"
   font: {fileID: 11400000, guid: d4e98a79a56adb245b3f28d26d672faf, type: 2}
   fontMaterial: {fileID: 2100000, guid: ba7aada5ab4287b478f894e8210a4181, type: 2}
+  thaiFont: {fileID: 12800000, guid: dc1e50503e3d44fc9355ea8dadb9ec1c, type: 3}
   captionBack: {fileID: 21300000, guid: 2339ed22ba5447a19887ddc866c4e589, type: 3}
   mysteryBox: {fileID: 21300000, guid: 89558648d85b64c49a8ccfa4f3797844, type: 3}
   boxGlow: {fileID: 21300000, guid: 7605964f998d469a85e9f5d614857a70, type: 3}
@@ -1258,7 +1271,7 @@ MonoBehaviour:
       thai: "\u0E42\u0E04\u0E25\u0E19\u200B\u0E17\u0E33\u0E43\u0E2B\u0E49\u200B\u0E42\u0E08\u0E23\u200B\u0E0A\u0E49\u0E32\u0E25\u0E07
         \u0E41\u0E15\u0E48\u200B\u0E1B\u0E37\u0E19\u200B\u0E01\u0E47\u200B\u0E25\u0E47\u0E2D\u0E01\u200B\u0E0A\u0E49\u0E32\u0E25\u0E07"
       english: Mud slows thieves, but it also slows your stun gun lock
-    - icon: {fileID: 21300000, guid: 44144f15a22a2ff4fab7c60e25f7514d, type: 3}
+    - icon: {fileID: 21300000, guid: d79c5da4c93793745a0a91061e82208e, type: 3}
       thai: "\u0E22\u0E37\u0E19\u0E17\u0E35\u0E48\u200B\u0E01\u0E25\u0E48\u0E2D\u0E07\u0E40\u0E17\u0E1B
         \u0E40\u0E1E\u0E37\u0E48\u0E2D\u200B\u0E1B\u0E34\u0E14\u200B\u0E17\u0E35\u0E48\u0E0B\u0E48\u0E2D\u0E19"
       english: Stand on the tape box to seal hiding spots
@@ -1284,18 +1297,22 @@ MonoBehaviour:
     - icon: {fileID: 21300000, guid: 2753fdab30f40b24b89256f45d5a76d8, type: 3}
       thai: "\u0E01\u0E31\u0E19\u200B\u0E1A\u0E2D\u0E2A\u200B\u0E44\u0E21\u0E48\u0E43\u0E2B\u0E49\u200B\u0E22\u0E37\u0E19\u200B\u0E1A\u0E19\u200B\u0E40\u0E1E\u0E0A\u0E23"
       english: Keep the boss off the diamond
+    - icon: {fileID: 21300000, guid: 396fbfe1cafe73b4f88077ce52977ba0, type: 3}
+      thai: "\u0E44\u0E1F\u0E14\u0E31\u0E1A \u0E43\u0E2B\u0E49\u200B\u0E40\u0E2B\u0E22\u0E35\u0E22\u0E1A\u200B\u0E2A\u0E27\u0E34\u0E15\u0E0A\u0E4C\u200B\u0E40\u0E1B\u0E34\u0E14\u0E44\u0E1F
+        \u0E16\u0E36\u0E07\u200B\u0E08\u0E30\u200B\u0E08\u0E31\u0E1A\u200B\u0E1A\u0E2D\u0E2A\u200B\u0E44\u0E14\u0E49"
+      english: 'Lights out? Stand on a switch: the boss can''t be caught in the dark'
   - part: 5
     thaiHeading: "\u0E1A\u0E2D\u0E2A \u0E0A\u0E48\u0E27\u0E07 2: \u0E44\u0E25\u0E48\u0E25\u0E48\u0E32"
     englishHeading: 'BOSS PHASE 2: CHASE'
     lines:
     - icon: {fileID: 21300000, guid: d7ea31a89bc42454385952f618450959, type: 3}
-      thai: "\u0E1A\u0E2D\u0E2A\u200B\u0E41\u0E22\u0E01\u0E23\u0E48\u0E32\u0E07 \u0E41\u0E15\u0E30\u200B\u0E15\u0E31\u0E27\u0E08\u0E23\u0E34\u0E07\u200B\u0E43\u0E2B\u0E49\u200B\u0E04\u0E23\u0E1A
-        3 \u0E04\u0E23\u0E31\u0E49\u0E07"
-      english: 'The boss splits up: touch the real one, 3 times'
-    - icon: {fileID: 21300000, guid: 7939303dcc80ada45a1c449ef9b967e2, type: 3}
-      thai: "\u0E41\u0E15\u0E30\u0E1C\u0E34\u0E14\u200B\u0E42\u0E14\u0E19\u0E19\u0E49\u0E33
-        \u0E40\u0E2A\u0E35\u0E22 $5"
-      english: Touch a fake and it soaks you for $5
+      thai: "\u0E41\u0E15\u0E30\u200B\u0E1A\u0E2D\u0E2A 3 \u0E04\u0E23\u0E31\u0E49\u0E07
+        \u0E04\u0E23\u0E31\u0E49\u0E07\u0E17\u0E35\u0E48 3 \u0E43\u0E2A\u0E48\u200B\u0E01\u0E38\u0E0D\u0E41\u0E08\u0E21\u0E37\u0E2D
+        \u0E41\u0E25\u0E49\u0E27\u200B\u0E25\u0E32\u0E01\u200B\u0E44\u0E1B\u200B\u0E2A\u0E48\u0E07\u200B\u0E23\u0E16\u0E15\u0E33\u0E23\u0E27\u0E08"
+      english: Touch the boss 3 times, then lead it in handcuffs to the police car
+    - icon: {fileID: 21300000, guid: 982b09d580709314c9e8f69ac43117e3, type: 3}
+      thai: "\u0E2D\u0E22\u0E48\u0E32\u0E43\u0E2B\u0E49\u200B\u0E1A\u0E2D\u0E2A\u200B\u0E22\u0E37\u0E19\u200B\u0E43\u0E19\u200B\u0E40\u0E07\u0E32\u200B\u0E40\u0E2E\u0E25\u0E34\u0E04\u0E2D\u0E1B\u0E40\u0E15\u0E2D\u0E23\u0E4C"
+      english: Keep the boss out of the helicopter's shadow
     - icon: {fileID: 21300000, guid: 7ad36b7f7d0d1524182c3c6c043fcda7, type: 3}
       thai: "\u0E2B\u0E25\u0E1A\u200B\u0E27\u0E07\u0E19\u0E49\u0E33\u200B\u0E02\u0E2D\u0E07\u200B\u0E1A\u0E2D\u0E2A"
       english: Dodge the boss's water circles
@@ -2870,7 +2887,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6a5cbe7cedcdad94b8cdf8ee83b84661, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fortal.UWB.UWBManager
-  transportMode: 0
+  transportMode: 2
   connectOnStart: 1
   autoReconnect: 1
   reconnectDelaySeconds: 2
@@ -4711,6 +4728,31 @@ MonoBehaviour:
   smokeWhenPlayerWithin: 2.5
   smokeRadius: 1.15
   smokeSeconds: 6
+  blackoutSettings:
+    firstAt: 16
+    seconds: 8
+    everySeconds: 26
+    warnSeconds: 3
+    darknessMaterial: {fileID: 2100000, guid: 0b727ebe560bc7c45875227dbe115f67, type: 2}
+    flashlightRadius: 0.9
+    flashlightLift: 0.35
+    lampRadius: 1.1
+    darkAlpha: 0.94
+    switchSpots:
+    - {x: -4.6, y: -1.75}
+    - {x: 4.6, y: 1.75}
+    switchRadius: 0.8
+    switchHoldSeconds: 1
+    bothSwitchesFromPlayers: 7
+    lightSwitch: {fileID: 21300000, guid: 396fbfe1cafe73b4f88077ce52977ba0, type: 3}
+    lightSwitchOn: {fileID: 21300000, guid: a49c0db941904b0eb6bbfcaa78e1f975, type: 3}
+    switchWidth: 1.2
+    sparkles:
+    - {fileID: 21300000, guid: 3f2248143131e3b4388c33c099bbebd3, type: 3}
+    - {fileID: 21300000, guid: 99ec6a525a12b144d93f22450bcfb1e6, type: 3}
+    hintBanner: {fileID: 21300000, guid: 2339ed22ba5447a19887ddc866c4e589, type: 3}
+    thaiFont: {fileID: 12800000, guid: dc1e50503e3d44fc9355ea8dadb9ec1c, type: 3}
+    arrowColour: {r: 1, g: 0.85, b: 0.2, a: 1}
   laserPasses:
   - Upright: 1
     CrossSeconds: 5
@@ -4758,6 +4800,7 @@ MonoBehaviour:
   curtain: {fileID: 1680354128}
   fadeOutSeconds: 0.6
   fadeInSeconds: 0.8
+  quietLoadSeconds: 4
 --- !u!4 &863286021
 Transform:
   m_ObjectHideFlags: 0
@@ -5114,6 +5157,7 @@ MonoBehaviour:
   settledAtSeconds: 5
   prepareAheadSeconds: 1
   crossFadeSeconds: 0.45
+  arrivalStuckSeconds: 12
   dogsTimeoutSeconds: 2
   carBounce: 0.006
   carRockSeconds: 1.6
@@ -6535,11 +6579,47 @@ MonoBehaviour:
   touchesToCatch: 3
   headingFormat: BOSS CHASE! {0}/{1}
   mostRunOffSeconds: 5
-  leastCountedPlayers: 2
-  fewestBodies: 3
-  mostBodies: 8
-  slowCopiesUpToPlayers: 2
-  slowCopyShare: 0.85
+  shadowPicture: {fileID: 21300000, guid: 982b09d580709314c9e8f69ac43117e3, type: 3}
+  shadowWidth: 6.8
+  shadowColour: {r: 0, g: 0, b: 0, a: 0.55}
+  shadowGlideSpeed: 2.5
+  climbRing: {fileID: 21300000, guid: b22c3dc720814923b1b37a7d3630416b, type: 3}
+  radialFill: {fileID: 2100000, guid: c336646ec748937479367356284f07bf, type: 2}
+  climbColour: {r: 1, g: 0.25, b: 0.2, a: 1}
+  climbRadius: 0.45
+  climbSeconds: 4
+  climbDrainSeconds: 24
+  shadowMovesEvery: 12
+  shadowClearOfPlayers: 2.5
+  edgeInset: 0.5
+  approachSpeed: 0.95
+  sneakSpeed: 0.7
+  sneakSeenWithin: 1.8
+  alwaysSeenNear: 1.2
+  smokeFirstAt: 7
+  smokeEvery: {x: 9, y: 13}
+  smokeWhenPlayerWithin: 2.5
+  smokeRadius: 1.15
+  smokeSeconds: 6
+  escortSettings:
+    leash: 0.6
+    escortSeconds: 12
+    warnSeconds: 3
+    carSpots:
+    - {x: -4.6, y: 0}
+    - {x: 4.6, y: 0}
+    driveSeconds: 1.4
+    carRadius: 0.85
+    policeCar: {fileID: 21300000, guid: 7025094898314f44a9b671e2e91123ff, type: 3}
+    carLength: 1.6
+    carRing: {fileID: 0}
+    carRingColour: {r: 0.35, g: 0.65, b: 1, a: 1}
+    sirenRed: {r: 1, g: 0.2, b: 0.2, a: 1}
+    sirenBlue: {r: 0.2, g: 0.45, b: 1, a: 1}
+    handcuffs: {fileID: 21300000, guid: 9ef52d7a5f3317f45932426ec28c1cd0, type: 3}
+    handcuffsWidth: 0.32
+    warnColour: {r: 1, g: 0.3, b: 0.25, a: 1}
+    burstColour: {r: 1, g: 0.85, b: 0.25, a: 1}
   catchReward: 30
   goodEndReward: 20
   shotFine: 5
@@ -8799,7 +8879,7 @@ MonoBehaviour:
   maxTiltDegrees: 4
   bountyRange: {x: 10, y: 15}
   pinStagger: 0.22
-  mostShown: 5
+  mostShown: 6
   fullSizeUpTo: 3
 --- !u!114 &1445163099 stripped
 MonoBehaviour:
@@ -9679,6 +9759,8 @@ MonoBehaviour:
   endVolume: 0.81
   alarm: {fileID: 8300000, guid: 64fe7edb1d9b2a1438b2874c3730e8cc, type: 3}
   alarmVolume: 0.46
+  siren: {fileID: 8300000, guid: 64fe7edb1d9b2a1438b2874c3730e8cc, type: 3}
+  sirenVolume: 0.6
   hit: {fileID: 8300000, guid: 700a0a5cabe5493448dfc6ff510cf959, type: 3}
   hitVolume: 0.7
   coin: {fileID: 8300000, guid: 7ee80c6896f3ce046aac44f01165e390, type: 3}
@@ -12170,6 +12252,18 @@ PrefabInstance:
     - target: {fileID: 1739775743944807041, guid: bf6ef1aa55e92ed44b8e87e74150b185, type: 3}
       propertyPath: m_Name
       value: BG_Time
+      objectReference: {fileID: 0}
+    - target: {fileID: 4412213005367372721, guid: bf6ef1aa55e92ed44b8e87e74150b185, type: 3}
+      propertyPath: 'secondsPerStage.Array.data[0]'
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 4412213005367372721, guid: bf6ef1aa55e92ed44b8e87e74150b185, type: 3}
+      propertyPath: 'secondsPerStage.Array.data[1]'
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 4412213005367372721, guid: bf6ef1aa55e92ed44b8e87e74150b185, type: 3}
+      propertyPath: 'secondsPerStage.Array.data[2]'
+      value: 90
       objectReference: {fileID: 0}
     - target: {fileID: 6269643479802755719, guid: bf6ef1aa55e92ed44b8e87e74150b185, type: 3}
       propertyPath: m_Pivot.x

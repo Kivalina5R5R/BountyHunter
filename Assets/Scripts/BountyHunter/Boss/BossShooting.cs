@@ -36,6 +36,13 @@ namespace BountyHunter.Thieves
 
         public bool Touchable => true;
 
+        // Two players stand within huddleRadius of each other now.
+        public bool SeesHuddle()
+        {
+            return Huddled(out _, out _);
+        }
+
+
         // The first two players found standing within huddleRadius of each other.
         private bool Huddled(out Vector3 first, out Vector3 second)
         {

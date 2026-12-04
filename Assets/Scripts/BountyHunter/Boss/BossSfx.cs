@@ -7,8 +7,7 @@ namespace BountyHunter.Thieves
 {
     // The boss chase's sounds (Tools/BossSounds/make_boss_sounds.py, Assets/Audio/Boss): the feathers
     // blowing in, the boss puffing up out of its smoke, its smoke bomb (lit, then thrown), its water gun (pumped, fired,
-    // the warning circles swirling, the water striking and a player soaked), a copy of it
-    // bursting into water over a player, a touch that counts with the bounty's chime, the catch
+    // the warning circles swirling, the water striking and a player soaked), a touch that counts with the bounty's chime, the catch
     // (the gameplay's scuffle and handcuffs under a stinger of its own) or its getaway, and the
     // police helicopter's rotor far off each time it flies past on the wall. Its footfalls and the
     // hiding spots are GameSfx's. Like GameSfx it listens to the game rather than the game calling it;
@@ -89,7 +88,7 @@ namespace BountyHunter.Thieves
             chase.BossOnFloor += OnBossOnFloor;
             chase.HelicopterFlying += OnHelicopterFlying;
             chase.EntranceStarted += OnEntranceStarted;
-            chase.CopyBurst += OnCopyBurst;
+
             chase.BossCaught += OnBossCaught;
             chase.BossRunningOff += OnBossRunningOff;
         }
@@ -101,7 +100,7 @@ namespace BountyHunter.Thieves
                 chase.BossOnFloor -= OnBossOnFloor;
                 chase.HelicopterFlying -= OnHelicopterFlying;
                 chase.EntranceStarted -= OnEntranceStarted;
-                chase.CopyBurst -= OnCopyBurst;
+
                 chase.BossCaught -= OnBossCaught;
                 chase.BossRunningOff -= OnBossRunningOff;
             }
@@ -210,11 +209,7 @@ namespace BountyHunter.Thieves
 
         private void OnShot(UWBPlayerController player) => Play(soaked, soakedVolume);
 
-        private void OnCopyBurst()
-        {
-            Play(rainStrike, rainStrikeVolume);
-            Play(soaked, soakedVolume);
-        }
+
 
         private void OnTouched(BossController touched, UWBPlayerController player)
         {

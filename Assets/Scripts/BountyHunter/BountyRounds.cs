@@ -12,6 +12,11 @@ namespace BountyHunter.Thieves
     // catches a thief earns the bounty on its poster and the poster is stamped CAUGHT and torn down;
     // newPosterDelay later a new poster goes up in its place with a thief of its own, without waiting
     // for the others to be caught. In the clock's last seconds (StageTimer.WarningSeconds) no more come.
+    // The quicker the catches, the more thieves: a catch within fastCatchSeconds of the last one (or
+    // of the stage's start) brings one thief more onto the floor, up to the players plus
+    // surgeOverPlayers (mostSurging at most, mostThieves on a full floor of fullFloorPlayers); a
+    // slower catch takes one back off, down to the stage's opening count (one thief fewer than there
+    // are players, between fewestThieves and mostThieves).
     // From the first catch of stage 1 on the thieves drop bombs (BombSquad): a bombed player loses a random fine in bombPenalty
     // (or what they have) and the thief's bounty goes up by the same. Passers-by (NpcCrowd, the sloth)
     // stroll the floor all the while; a player who grabs one pays npcFine (or what they
@@ -54,7 +59,14 @@ namespace BountyHunter.Thieves
         // How many thieves are out: the players in play less thievesShort, kept in this range.
         [SerializeField, Min(0)] private int thievesShort = 1;
         [SerializeField, Min(1)] private int fewestThieves = 1;
-        [SerializeField, Min(1)] private int mostThieves = 5;
+        [SerializeField, Min(1)] private int mostThieves = 6;
+        // Catching quickly brings more (see above): the catch window, how many more than the players
+        // there may then be and the most that makes, and how many players make a full floor.
+        [SerializeField, Min(1f)] private float fastCatchSeconds = 10f;
+        [SerializeField, Min(0)] private int surgeOverPlayers = 2;
+        [SerializeField, Min(1)] private int mostSurging = 5;
+        [SerializeField, Min(1)] private int fullFloorPlayers = 6;
+
         // From this many players on the passers-by are fewer (NpcCrowd), as the thieves fill the floor.
         [SerializeField, Min(1)] private int crowdPlayers = 5;
         // The posters go up this long after the stage title has finished rolling to the new number.
@@ -63,8 +75,8 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(0f)] private float thiefAfterPoster = 0.5f;
         // A caught thief's poster is replaced this long after the catch, once it has been stamped and
         // torn down; the new thief is out of hiding or over the edge by newThiefWithin after the catch.
-        [SerializeField, Min(0f)] private float newPosterDelay = 1.5f;
-        [SerializeField, Min(0f)] private float newThiefWithin = 3f;
+        [SerializeField, Min(0f)] private float newPosterDelay = 0.5f;
+        [SerializeField, Min(0f)] private float newThiefWithin = 1.5f;
         // A thief still free after every escapeRaiseSeconds has its bounty raised by escapeRaise.
         [SerializeField, Min(1f)] private float escapeRaiseSeconds = 10f;
         [SerializeField, Min(0)] private int escapeRaise = 2;
@@ -76,6 +88,10 @@ namespace BountyHunter.Thieves
         private readonly List<Gap> gaps = new List<Gap>();
         // Thieves each player (by number) caught this stage, for the log.
         private readonly Dictionary<int, int> stageCatches = new Dictionary<int, int>();
+        // Thieves out over the stage's opening count for quick catches, and when the last catch was.
+        private int surge;
+        private float lastCatchAt;
+
         private int stage = 1;
         // The stage's clock and thieves are on (after its rest, until it is cleared or another starts).
         private bool running;
@@ -164,7 +180,10 @@ namespace BountyHunter.Thieves
         }
 
         // Puts a new poster (and its thief) in the place of each caught one whose time has come, and
-        // more at the end of the row when players have joined since.
+        // more at the end of the row when players have joined since or a quick catch wants one more;
+        // those wait until no caught poster is still falling, so the row never shifts under it and the
+        // new ones go up together, one after the other.
+
         private void KeepThievesComing()
         {
             if (board == null || spawner == null) return;
@@ -182,9 +201,10 @@ namespace BountyHunter.Thieves
             }
 
             int missing = ThievesWanted - wanted.Count - gaps.Count;
-            if (late || missing <= 0) return;
+            if (late || missing <= 0 || gaps.Count > 0 || board.TearingDown) return;
 
-            foreach (WantedPoster poster in board.AddPosters(missing, 0f)) SendNext(poster);
+            foreach (WantedPoster poster in board.AddPosters(missing, board.PinStagger)) SendNext(poster);
+
         }
 
         private void SendNext(WantedPoster poster)
@@ -324,6 +344,8 @@ namespace BountyHunter.Thieves
         {
             running = true;
             stageCatches.Clear();
+            surge = 0;
+            lastCatchAt = Time.time;
             if (spawner != null) spawner.RemoveThieves();
             if (bombs != null) bombs.ClearBombs();
             // Stage 1 has no bombs until its first catch, as a warm-up.
@@ -373,8 +395,31 @@ namespace BountyHunter.Thieves
             }
         }
 
-        // How many thieves should be out now.
-        private int ThievesWanted => Mathf.Clamp(PlayersInPlay - thievesShort, fewestThieves, mostThieves);
+        // How many thieves should be out now: the opening count and those quick catches brought.
+        private int ThievesWanted => Mathf.Min(OpeningThieves + surge, MostThievesNow);
+
+        // How many thieves a stage starts with.
+        private int OpeningThieves => Mathf.Clamp(PlayersInPlay - thievesShort, fewestThieves, mostThieves);
+
+        // The most thieves quick catches may bring for the players in play now.
+        private int MostThievesNow
+        {
+            get
+            {
+                int players = PlayersInPlay;
+                int most = players >= fullFloorPlayers ? mostThieves : Mathf.Min(players + surgeOverPlayers, mostSurging);
+                return Mathf.Max(most, OpeningThieves);
+            }
+        }
+
+        // A catch within fastCatchSeconds of the last brings one thief more; a slower one takes one back.
+        private void CountTowardsSurge()
+        {
+            bool quick = Time.time - lastCatchAt <= fastCatchSeconds;
+            lastCatchAt = Time.time;
+            surge = quick ? Mathf.Min(surge + 1, MostThievesNow - OpeningThieves) : Mathf.Max(0, surge - 1);
+            Debug.Log($"[BountyRounds] Stage {stage}: {(quick ? "quick" : "slow")} catch, {ThievesWanted} thieves wanted", this);
+        }
 
         private void OnThiefCaught(ThiefController thief, UWBPlayerController catcher)
         {
@@ -390,6 +435,7 @@ namespace BountyHunter.Thieves
         {
             wanted.Remove(thief);
             freeFor.Remove(thief);
+            CountTowardsSurge();
             if (board != null) board.MarkCaught(poster);
             gaps.Add(new Gap(poster, Time.time + newPosterDelay));
             if (!bombsArmed) ArmBombs(true);

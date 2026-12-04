@@ -16,6 +16,8 @@ namespace BountyHunter.Thieves.EditorTools
     {
         private const string Art = "Assets/ART/Park/";
         private const string TapeItem = Art + "TapeItem.png";
+        // The box's old picture, no longer on the floor.
+        private const string OldTapeItem = Art + "TapeCrate.png";
         private static readonly string[] Sparkles = { Art + "Sparkle1.png", Art + "Sparkle2.png" };
         // Cut from the designer's example: its torn ends (this many pixels each) stay, its middle repeats.
         private const string TapeStrip = Art + "BushTapeStrip.png";
@@ -81,10 +83,40 @@ namespace BountyHunter.Thieves.EditorTools
                 tapeFields.ApplyModifiedPropertiesWithoutUndo();
             }
 
+            changed |= ShowTapeItemInTutorial();
             if (!changed) return;
 
             EditorSceneManager.MarkSceneDirty(rounds.gameObject.scene);
             Debug.Log("[ParkAutoWire] The park's police tape and mud are set up; save the scene to keep them.", policeTape);
+        }
+
+        // The rest cards before the stages (WallTutorial) show the tape box as it lies on the floor:
+        // any line still on its old picture gets the new one. True when one did.
+        private static bool ShowTapeItemInTutorial()
+        {
+            var tutorial = Object.FindFirstObjectByType<WallTutorial>(FindObjectsInactive.Include);
+            var old = AssetDatabase.LoadAssetAtPath<Sprite>(OldTapeItem);
+            var item = AssetDatabase.LoadAssetAtPath<Sprite>(TapeItem);
+            if (tutorial == null || old == null || item == null) return false;
+
+            bool changed = false;
+            var fields = new SerializedObject(tutorial);
+            SerializedProperty pages = fields.FindProperty("pages");
+            for (int i = 0; i < pages.arraySize; i++)
+            {
+                SerializedProperty lines = pages.GetArrayElementAtIndex(i).FindPropertyRelative("lines");
+                for (int j = 0; j < lines.arraySize; j++)
+                {
+                    SerializedProperty icon = lines.GetArrayElementAtIndex(j).FindPropertyRelative("icon");
+                    if (icon.objectReferenceValue != old) continue;
+
+                    icon.objectReferenceValue = item;
+                    changed = true;
+                }
+            }
+
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
         }
 
         private static T GetOrAdd<T>(GameObject holder, ref bool changed) where T : Component
