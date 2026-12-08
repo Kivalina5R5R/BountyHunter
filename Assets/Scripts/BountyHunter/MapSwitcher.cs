@@ -95,6 +95,9 @@ namespace BountyHunter.Thieves
         // Which map is on now (0 first), and when the game moves on to another one.
         public int CurrentMap => current;
         public event Action<int> MapSwitched;
+
+        // A mini game was set up behind its cut-in (its name is on the wall), just before it plays.
+        public event Action<StageInterlude> InterludeBegun;
         // A mini game between maps is on, from its way in until it has paid out; not the finale.
         public bool MiniGamePlaying => playing != null && playing != finale;
 
@@ -127,8 +130,13 @@ namespace BountyHunter.Thieves
         {
             if (Keyboard.current == null) return;
             if (Keyboard.current.mKey.wasPressedThisFrame) JumpToInterlude();
-            if (!Keyboard.current.nKey.wasPressedThisFrame) return;
+            if (Keyboard.current.nKey.wasPressedThisFrame) SkipAhead();
+        }
 
+        // N, and the admin menu's NEXT: on to the next map, or the next step of the mini game or the
+        // finale that is playing.
+        public void SkipAhead()
+        {
             if (playing != null) SkipPlayingStep();
             else if (!transitioning) Advance(false);
         }
@@ -156,7 +164,8 @@ namespace BountyHunter.Thieves
         // M, for trying the game out: ends the stage now and plays the next mini game, from this map
         // or the first later map that has one, then carries on from the map after it as usual.
         // Only once the game is under way (the clock lives on the game wall), never during the intro.
-        private void JumpToInterlude()
+        // The admin menu's MINI GAME NOW calls it too.
+        public void JumpToInterlude()
         {
             if (playing != null || transitioning || (result != null && result.Ended) || maps == null) return;
             if (timer != null && !timer.isActiveAndEnabled) return;
@@ -484,7 +493,9 @@ namespace BountyHunter.Thieves
             if (rounds != null) rounds.ClearFloor();
             SetStagePieces(false);
             yield return Guarded(interlude.Prepare());
-            started(TryBegin(interlude));
+            bool begunOk = TryBegin(interlude);
+            started(begunOk);
+            if (begunOk) InterludeBegun?.Invoke(interlude);
             Debug.Log($"[MapSwitcher] {interlude.name} plays", this);
 
             if (way != null)

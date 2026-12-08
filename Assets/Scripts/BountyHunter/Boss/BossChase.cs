@@ -189,6 +189,11 @@ namespace BountyHunter.Thieves
         // A player's touch of the boss, for the tie-breaks at the result.
         public event Action<UWBPlayerController> BossCatch;
         public event Action BossRunningOff;
+        // A touch before the last sent the boss away in smoke; the last touch cuffed it; it broke out
+        // of the cuffs.
+        public event Action BossVanished;
+        public event Action BossCuffed;
+        public event Action BossBrokeFree;
 
         private void Awake()
         {
@@ -645,6 +650,7 @@ namespace BountyHunter.Thieves
 
             chased.Sneak();
             chased.VanishThenArrive(false, EdgeAwayFromPlayers);
+            BossVanished?.Invoke();
             Debug.Log($"[BossChase] Touch {touches}/{touchesToCatch} at {Time.time - chaseStartedAt:0.0}s", this);
             Pay(player, catchReward);
         }
@@ -654,6 +660,7 @@ namespace BountyHunter.Thieves
             escort = BossEscort.Begin(transform, escortSettings, chased, player);
             escort.Delivered += OnDelivered;
             escort.BrokeFree += OnBrokeFree;
+            BossCuffed?.Invoke();
             Debug.Log($"[BossChase] Player {player.PlayerId} cuffs the boss at {Time.time - chaseStartedAt:0.0}s", this);
         }
 
@@ -681,6 +688,7 @@ namespace BountyHunter.Thieves
             StopEscort();
             chased.Sneak();
             chased.VanishThenArrive(false, () => SpotAwayFromPlayers(shadowClearOfPlayers, shadow.Position));
+            BossBrokeFree?.Invoke();
         }
 
         private void Pay(UWBPlayerController player, int amount)

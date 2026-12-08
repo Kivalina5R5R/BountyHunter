@@ -1,4 +1,3 @@
-using Fortal.Arena;
 using UnityEngine;
 
 namespace BountyHunter.Thieves
@@ -68,7 +67,7 @@ namespace BountyHunter.Thieves
                 FadeTo(volume, settleSeconds);
             }
 
-            source.volume = Mathf.MoveTowards(source.volume, target * FortalArenaSettings.Music, rate * Time.deltaTime);
+            source.volume = Mathf.MoveTowards(source.volume, target * VoiceDuck.Music, rate * Time.deltaTime);
             if (target <= 0f && source.volume <= 0f && source.isPlaying) source.Stop();
         }
 

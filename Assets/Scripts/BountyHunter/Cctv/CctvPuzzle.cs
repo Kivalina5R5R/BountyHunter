@@ -115,6 +115,8 @@ namespace BountyHunter.Thieves
         public event Action RingSteppedOn;
         public event Action AnswerLocked;
         public event Action AnswersClosed;
+        // The clip is over and the players may pick a bin.
+        public event Action AnswersOpened;
         public event Action<int> Settled;
         // After the reveal, for every player in play: their number and how long they took to pick the
         // right bin (the whole time to pick when wrong or none), for the result's tie-break.
@@ -177,6 +179,7 @@ namespace BountyHunter.Thieves
             wall.ShowLines(askHeading, askLine);
             answersOpen = true;
             answersOpenedAt = Time.time;
+            AnswersOpened?.Invoke();
             Coroutine shuffling = StartCoroutine(Shuffle());
             yield return Until(answersCloseAt);
             if (shuffling != null) StopCoroutine(shuffling);

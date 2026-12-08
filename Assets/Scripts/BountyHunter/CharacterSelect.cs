@@ -77,6 +77,9 @@ namespace BountyHunter.Thieves
         }
         public event Action<int, string> CharacterChosen;
 
+        // The cards start coming out on the floor.
+        public event Action Revealed;
+
         private void Start()
         {
             players = new SpawnerPlayerLocator(playerSpawner);
@@ -102,6 +105,7 @@ namespace BountyHunter.Thieves
             if (!waitingForReveal) return;
 
             waitingForReveal = false;
+            Revealed?.Invoke();
             if (cards == null) return;
             var order = new List<CharacterCard>();
             foreach (CharacterCard card in cards)

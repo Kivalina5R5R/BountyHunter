@@ -1,0 +1,15 @@
+{
+    "voiceVolume": 1.0,
+    "voiceDuckMusic": 0.4,
+    "voiceDuckSfx": 0.5,
+    "voiceDuckDownSeconds": 0.15,
+    "voiceDuckUpSeconds": 0.6,
+    "voicePreDuckSeconds": 0.25,
+    "hintGapSeconds": 6,
+    "hintWaitSeconds": 3,
+    "wrongCatchCooldown": 20,
+    "cuffsSlippingCooldown": 15,
+    "bossVanishCooldown": 10,
+    "introCallSeconds": 30,
+    "thanksAfterWinnerSeconds": 5
+}

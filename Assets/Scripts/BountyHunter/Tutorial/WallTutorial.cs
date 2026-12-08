@@ -72,6 +72,9 @@ namespace BountyHunter.Thieves
 
         public float BriefSeconds => briefSeconds;
 
+        // A rest card came up for this part (CommanderVoice reads its rules out).
+        public event Action<TutorialPart> BriefStarted;
+
         private void Awake()
         {
             thaiAsset = GameLanguage.ThaiFontAsset(thaiFont, englishFont);
@@ -111,6 +114,7 @@ namespace BountyHunter.Thieves
             if (page == null || wall == null) yield break;
 
             BuildCard(page);
+            BriefStarted?.Invoke(part);
             layerFade.alpha = 0f;
             float started = Time.time;
             float ends = started + briefSeconds;

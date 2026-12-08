@@ -1,4 +1,3 @@
-using Fortal.Arena;
 using UnityEngine;
 
 namespace BountyHunter.Thieves
@@ -52,8 +51,8 @@ namespace BountyHunter.Thieves
         private void Update()
         {
             level = Mathf.MoveTowards(level, target, volume / fadeInSeconds * Time.deltaTime);
-            introSource.volume = level * FortalArenaSettings.Music;
-            loopSource.volume = level * FortalArenaSettings.Music;
+            introSource.volume = level * VoiceDuck.Music;
+            loopSource.volume = level * VoiceDuck.Music;
         }
 
         private void StartMusic()

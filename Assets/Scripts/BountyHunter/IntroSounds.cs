@@ -52,8 +52,8 @@ namespace BountyHunter.Thieves
         // The launcher's music or effects level changed while the tracks play.
         private void FollowLauncherLevels()
         {
-            if (effectsSource.isPlaying) effectsSource.volume = effectsVolume * FortalArenaSettings.Sfx;
-            if (originalSource.isPlaying) originalSource.volume = originalVolume * FortalArenaSettings.Music;
+            if (effectsSource.isPlaying) effectsSource.volume = effectsVolume * VoiceDuck.Sfx;
+            if (originalSource.isPlaying) originalSource.volume = originalVolume * VoiceDuck.Music;
         }
 
         // Starts the tracks with the video, at the point it has reached, so they stay in step.
@@ -63,9 +63,9 @@ namespace BountyHunter.Thieves
 
             started = true;
             float at = (float)arrival.PlaybackTime;
-            PlayFrom(effectsSource, effects, effectsVolume * FortalArenaSettings.Sfx, at);
+            PlayFrom(effectsSource, effects, effectsVolume * VoiceDuck.Sfx, at);
             // The untouched track has the intro music in it, so it counts as music.
-            PlayFrom(originalSource, original, originalVolume * FortalArenaSettings.Music, at);
+            PlayFrom(originalSource, original, originalVolume * VoiceDuck.Music, at);
         }
 
         private static void PlayFrom(AudioSource source, AudioClip clip, float volume, float at)
@@ -80,7 +80,7 @@ namespace BountyHunter.Thieves
 
         private void OnCrashed()
         {
-            if (crash != null) oneShots.PlayOneShot(crash, crashVolume * FortalArenaSettings.Sfx);
+            if (crash != null) oneShots.PlayOneShot(crash, crashVolume * VoiceDuck.Sfx);
         }
 
         // A plain 2D source (the wall has no place in the room to sound from).

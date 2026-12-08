@@ -1,4 +1,3 @@
-using Fortal.Arena;
 using UnityEngine;
 
 namespace BountyHunter.Thieves
@@ -40,7 +39,7 @@ namespace BountyHunter.Thieves
             }
 
             float at = Mathf.Clamp(progress * clip.length, 0f, clip.length - 0.01f);
-            source.volume = volume * FortalArenaSettings.Sfx;
+            source.volume = volume * VoiceDuck.Sfx;
             if (!source.isPlaying || source.clip != clip || Mathf.Abs(source.time - at) > MostDriftSeconds)
             {
                 // Played out already and only waiting for the last of the filling.

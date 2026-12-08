@@ -1,5 +1,4 @@
 using System.Collections;
-using Fortal.Arena;
 using Fortal.Players;
 using UnityEngine;
 
@@ -126,7 +125,7 @@ namespace BountyHunter.Thieves
                 return;
             }
 
-            rotor.volume = helicopterVolume * Mathf.Sin(Mathf.PI * across) * FortalArenaSettings.Sfx;
+            rotor.volume = helicopterVolume * Mathf.Sin(Mathf.PI * across) * VoiceDuck.Sfx;
         }
 
         private void OnBossOnFloor(BossController next)
