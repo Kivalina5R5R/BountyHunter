@@ -72,6 +72,12 @@ namespace BountyHunter.Thieves
         // A player counts as on a ring from enterRadius and off it only past exitRadius (metres).
         [SerializeField, Min(0.1f)] private float enterRadius = 0.9f;
         [SerializeField, Min(0.1f)] private float exitRadius = 1.05f;
+        // From bigGroupPlayers players on (Balance Note v5) the rings are wider, and the bins are spread
+        // to at least bigGroupBinSpacing apart (metres, centre to centre) so the rings do not overlap.
+        [SerializeField, Min(1)] private int bigGroupPlayers = 7;
+        [SerializeField, Min(0.1f)] private float bigGroupEnterRadius = 1.05f;
+        [SerializeField, Min(0.1f)] private float bigGroupExitRadius = 1.2f;
+        [SerializeField, Min(0f)] private float bigGroupBinSpacing = 2.4f;
 
         [Header("Money")]
         [SerializeField] private int rightPay = 15;
@@ -141,15 +147,18 @@ namespace BountyHunter.Thieves
             clip = maker.Make(binCount, thieves, hops);
             PickCast(thieves);
 
-            floor.Show();
+            bool bigGroup = PlayersInPlay() >= bigGroupPlayers;
+            floor.Show(bigGroup ? bigGroupBinSpacing : 0f);
             wall.ShowIntro(watchHeading, watchLine);
-            answers = new LineupAnswers(floor.StandPoint, floor.Count, enterRadius, exitRadius, holdSeconds);
+            float enter = bigGroup ? bigGroupEnterRadius : enterRadius;
+            float exit = bigGroup ? bigGroupExitRadius : exitRadius;
+            answers = new LineupAnswers(floor.StandPoint, floor.Count, enter, exit, holdSeconds);
             answers.PlayerLocked += OnPlayerPicked;
             answers.PlayerEntered += OnPlayerEntered;
             answersOpen = false;
             clockRunning = false;
             skipping = false;
-            Debug.Log($"[CctvPuzzle] {clip.Hops.Count} hops over {clip.Length:0.0}s; the bag ends in bin {clip.Answer + 1}", this);
+            Debug.Log($"[CctvPuzzle] {clip.Hops.Count} hops over {clip.Length:0.0}s; the bag ends in bin {clip.Answer + 1}; rings {enter:0.00}/{exit:0.00} m{(bigGroup ? " (big group)" : "")}", this);
         }
 
         public override IEnumerator Run()
@@ -326,6 +335,11 @@ namespace BountyHunter.Thieves
 
             Settled?.Invoke(rightAnswers);
             TimeAnswers();
+        }
+
+        private int PlayersInPlay()
+        {
+            return scoreTags == null ? 0 : Array.FindAll(scoreTags, tag => tag != null && tag.InPlay).Length;
         }
 
         // Every player's time to the right bin, for the result's tie-break.

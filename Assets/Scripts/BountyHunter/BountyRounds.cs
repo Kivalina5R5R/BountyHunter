@@ -67,8 +67,15 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(1)] private int mostSurging = 5;
         [SerializeField, Min(1)] private int fullFloorPlayers = 6;
 
+        // Big groups (Balance Note v5) have their own thief counts instead of the rule above: for exactly
+        // this many players, the thieves a stage starts with and the most quick catches bring. Past the
+        // last entry, the last entry's counts.
+        [SerializeField] private GroupThieves[] bigGroups = { new GroupThieves(7, 5, 6), new GroupThieves(8, 6, 7) };
+
         // From this many players on the passers-by are fewer (NpcCrowd), as the thieves fill the floor.
         [SerializeField, Min(1)] private int crowdPlayers = 5;
+        // From this many players on they are fewer still (NpcCrowd.BigGroup).
+        [SerializeField, Min(1)] private int bigGroupPlayers = 7;
         // The posters go up this long after the stage title has finished rolling to the new number.
         [SerializeField, Min(0f)] private float postersAfterTitle = 0.2f;
         // Each thief comes out of hiding (or walks onto the floor) this long after its poster starts going up.
@@ -107,6 +114,26 @@ namespace BountyHunter.Thieves
         private bool revealed;
         // The most the rest waits for Reveal, should a way into a stage never call it.
         private const float MostRevealWaitSeconds = 8f;
+
+        // A big group's thieves: for this many players, how many a stage starts with and the most there may be.
+        [System.Serializable]
+        private struct GroupThieves
+        {
+            [SerializeField, Min(1)] private int players;
+            [SerializeField, Min(1)] private int opening;
+            [SerializeField, Min(1)] private int most;
+
+            public GroupThieves(int players, int opening, int most)
+            {
+                this.players = players;
+                this.opening = opening;
+                this.most = most;
+            }
+
+            public int Players => players;
+            public int Opening => opening;
+            public int Most => Mathf.Max(most, opening);
+        }
 
         // A caught thief's poster whose place on the wall is kept for the next one.
         private readonly struct Gap
@@ -351,7 +378,12 @@ namespace BountyHunter.Thieves
             // Stage 1 has no bombs until its first catch, as a warm-up.
             ArmBombs(stage > 1);
             if (timer != null) timer.StartStage(stage);
-            if (npcs != null) npcs.Crowded = PlayersInPlay >= crowdPlayers;
+            if (npcs != null)
+            {
+                npcs.Crowded = PlayersInPlay >= crowdPlayers;
+                npcs.BigGroup = PlayersInPlay >= bigGroupPlayers;
+            }
+
             if (board == null || spawner == null)
             {
                 if (npcs != null) npcs.Begin();
@@ -399,7 +431,14 @@ namespace BountyHunter.Thieves
         private int ThievesWanted => Mathf.Min(OpeningThieves + surge, MostThievesNow);
 
         // How many thieves a stage starts with.
-        private int OpeningThieves => Mathf.Clamp(PlayersInPlay - thievesShort, fewestThieves, mostThieves);
+        private int OpeningThieves
+        {
+            get
+            {
+                if (TryBigGroup(PlayersInPlay, out GroupThieves group)) return group.Opening;
+                return Mathf.Clamp(PlayersInPlay - thievesShort, fewestThieves, mostThieves);
+            }
+        }
 
         // The most thieves quick catches may bring for the players in play now.
         private int MostThievesNow
@@ -407,9 +446,30 @@ namespace BountyHunter.Thieves
             get
             {
                 int players = PlayersInPlay;
+                if (TryBigGroup(players, out GroupThieves group)) return group.Most;
+
                 int most = players >= fullFloorPlayers ? mostThieves : Mathf.Min(players + surgeOverPlayers, mostSurging);
                 return Mathf.Max(most, OpeningThieves);
             }
+        }
+
+        // The big group entry for this many players: the one with the most players not over it, when
+        // players reach the first entry.
+        private bool TryBigGroup(int players, out GroupThieves found)
+        {
+            found = default;
+            bool any = false;
+            if (bigGroups == null) return false;
+
+            foreach (GroupThieves group in bigGroups)
+            {
+                if (group.Players > players || (any && group.Players <= found.Players)) continue;
+
+                found = group;
+                any = true;
+            }
+
+            return any;
         }
 
         // A catch within fastCatchSeconds of the last brings one thief more; a slower one takes one back.

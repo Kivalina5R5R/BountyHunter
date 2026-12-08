@@ -10,7 +10,8 @@ namespace BountyHunter.Thieves
     // The vault's blackout (boss phase 1, Balance Note v4): the boss cuts the lights first at FirstAt,
     // for Seconds, then every EverySeconds from the last. WarnSeconds before, the wall warns that the
     // lights are about to go (Warned, for the siren). In the dark the floor goes dark (VaultDarkness),
-    // light switches glow at their spots (switchSpots) with arrows on the floor from the diamond to
+    // light switches glow at switchesShown of their spots picked at random each time (switchSpots,
+    // the floor's corners: Balance Note v5) with arrows on the floor from the diamond to
     // them, and the wall says to stand on a switch (the boss cannot be caught till the lights are
     // on). A player standing on a switch for switchHoldSeconds switches it on; with fewer than bothSwitchesFromPlayers players one switch is enough, else all are needed.
     // The lights also come back by themselves after Seconds. Words follow the game's language.
@@ -51,12 +52,18 @@ namespace BountyHunter.Thieves
             [SerializeField, Range(0f, 1f)] private float flashlightLift = 0.35f;
             [SerializeField, Min(0.2f)] private float lampRadius = 1.1f;
             [SerializeField, Range(0.5f, 1f)] private float darkAlpha = 0.94f;
-            [SerializeField] private Vector2[] switchSpots = { new Vector2(-4.6f, -1.75f), new Vector2(4.6f, 1.75f) };
+            // Where switches may go (Balance Note v5: the floor's 4 corners); each blackout picks
+            // switchesShown of them at random, never the same set as the last time when there is another.
+            [SerializeField] private Vector2[] switchSpots =
+            {
+                new Vector2(-4.6f, -1.75f), new Vector2(4.6f, 1.75f), new Vector2(-4.6f, 1.75f), new Vector2(4.6f, -1.75f)
+            };
+            [SerializeField, Min(1)] private int switchesShown = 2;
             [SerializeField, Min(0.1f)] private float switchRadius = 0.8f;
             [SerializeField, Min(0.1f)] private float switchHoldSeconds = 1f;
-            // From this many players on every switch must be on; past the most players (6), so one
+            // From this many players on every switch must be on; past the most players (8), so one
             // switch always does.
-            [SerializeField, Min(1)] private int bothSwitchesFromPlayers = 7;
+            [SerializeField, Min(1)] private int bothSwitchesFromPlayers = 9;
             // The switch while it waits in the dark (off), and once a player has switched it on.
             [SerializeField] private Sprite lightSwitch;
             [SerializeField] private Sprite lightSwitchOn;
@@ -77,6 +84,7 @@ namespace BountyHunter.Thieves
             public float LampRadius => lampRadius;
             public float DarkAlpha => darkAlpha;
             public IReadOnlyList<Vector2> SwitchSpots => switchSpots;
+            public int SwitchesShown => switchesShown;
             public float SwitchRadius => switchRadius;
             public float SwitchHoldSeconds => switchHoldSeconds;
             public int BothSwitchesFromPlayers => bothSwitchesFromPlayers;
@@ -118,6 +126,8 @@ namespace BountyHunter.Thieves
         private Words shownWords;
         private bool hintUp;
         private int switchesNeeded;
+        // The switch spots (indices, in order) of the last blackout.
+        private List<int> lastSwitches = new List<int>();
         private float nextBlackoutAt = float.MaxValue;
         private float lightsBackAt = float.MaxValue;
         private bool warned;
@@ -244,9 +254,10 @@ namespace BountyHunter.Thieves
         private void PutSwitchesDown()
         {
             var spots = new List<Vector3>();
-            int count = settings.SwitchSpots.Count;
+            List<Vector2> picked = PickSwitchSpots();
+            int count = picked.Count;
             switchesNeeded = ActivePlayers() >= settings.BothSwitchesFromPlayers ? count : Mathf.Min(1, count);
-            foreach (Vector2 spot in settings.SwitchSpots)
+            foreach (Vector2 spot in picked)
             {
                 var at = new Vector3(spot.x, 0f, spot.y);
                 spots.Add(at);
@@ -261,6 +272,50 @@ namespace BountyHunter.Thieves
             ShowHint(switchesNeeded > 1
                 ? new Words(DarkTitle, DarkTitleThai, AllSwitches, AllSwitchesThai)
                 : new Words(DarkTitle, DarkTitleThai, OneSwitch, OneSwitchThai));
+        }
+
+        // SwitchesShown of the switch spots at random, not the same set as the last blackout when the
+        // spots allow another.
+        private List<Vector2> PickSwitchSpots()
+        {
+            IReadOnlyList<Vector2> all = settings.SwitchSpots;
+            int shown = Mathf.Min(settings.SwitchesShown, all.Count);
+            var picked = new List<int>();
+            for (int tries = 0; tries < 8; tries++)
+            {
+                picked = RandomIndices(all.Count, shown);
+                if (!SameSet(picked, lastSwitches)) break;
+            }
+
+            lastSwitches = picked;
+            Debug.Log($"[BossVault] Light switches at {string.Join(", ", picked.ConvertAll(index => all[index].ToString("0.0")))}", this);
+            return picked.ConvertAll(index => all[index]);
+        }
+
+        private static List<int> RandomIndices(int count, int take)
+        {
+            var indices = new List<int>();
+            for (int i = 0; i < count; i++) indices.Add(i);
+            for (int i = 0; i < take; i++)
+            {
+                int swap = UnityEngine.Random.Range(i, count);
+                (indices[i], indices[swap]) = (indices[swap], indices[i]);
+            }
+
+            indices.RemoveRange(take, count - take);
+            indices.Sort();
+            return indices;
+        }
+
+        private static bool SameSet(List<int> a, List<int> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a[i] != b[i]) return false;
+            }
+
+            return true;
         }
 
         // An arrow on the floor from the diamond to the switch at spot.

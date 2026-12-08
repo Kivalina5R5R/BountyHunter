@@ -50,6 +50,11 @@ namespace BountyHunter.Thieves
         // Never more than this many waiting on the floor.
         [SerializeField, Min(1)] private int mostGunsWaiting = 5;
         [SerializeField, Min(0.1f)] private float pickUpRadius = 0.5f;
+        // From bigGroupPlayers players on (Balance Note v5) the usual drops bring more and more may wait;
+        // a stage in stageDrops keeps its own.
+        [SerializeField, Min(1)] private int bigGroupPlayers = 7;
+        [SerializeField] private Vector2Int bigGroupGunsPerDrop = new Vector2Int(3, 4);
+        [SerializeField, Min(1)] private int bigGroupMostGunsWaiting = 6;
         // Stages with fewer drops: the market, where the lucky wheel can hand everyone a gun too.
         [SerializeField] private StageDrops[] stageDrops = { new StageDrops() };
 
@@ -127,20 +132,34 @@ namespace BountyHunter.Thieves
 
         private void UseDropsOf(int stage)
         {
+            bool bigGroup = ActivePlayers() >= bigGroupPlayers;
             dropEverySeconds = secondsBetweenDrops;
-            dropCount = gunsPerDrop;
-            mostWaiting = mostGunsWaiting;
-            if (stageDrops == null) return;
-
-            foreach (StageDrops drops in stageDrops)
+            dropCount = bigGroup ? bigGroupGunsPerDrop : gunsPerDrop;
+            mostWaiting = bigGroup ? bigGroupMostGunsWaiting : mostGunsWaiting;
+            StageDrops own = stageDrops != null ? Array.Find(stageDrops, drops => drops != null && drops.Stage == stage) : null;
+            if (own != null)
             {
-                if (drops == null || drops.Stage != stage) continue;
-
-                dropEverySeconds = drops.SecondsBetweenDrops;
-                dropCount = drops.GunsPerDrop;
-                mostWaiting = drops.MostGunsWaiting;
-                return;
+                dropEverySeconds = own.SecondsBetweenDrops;
+                dropCount = own.GunsPerDrop;
+                mostWaiting = own.MostGunsWaiting;
+                bigGroup = false;
             }
+
+            Debug.Log($"[StunGunPickups] Stage {stage}: {dropCount.x}-{dropCount.y} guns a drop, at most {mostWaiting} waiting{(bigGroup ? " (big group)" : "")}", this);
+        }
+
+        // How many players are on the floor.
+        private int ActivePlayers()
+        {
+            if (players == null) return 0;
+
+            int count = 0;
+            foreach (UWBPlayerController player in players.SpawnedPlayers)
+            {
+                if (player != null && player.isActiveAndEnabled) count++;
+            }
+
+            return count;
         }
 
         // No more drops, and the guns still waiting are taken away.

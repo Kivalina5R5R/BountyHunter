@@ -50,6 +50,8 @@ namespace BountyHunter.Thieves
         [SerializeField, Min(1)] private int mostOnFloor = 4;
         // The most while Crowded: a big group and its thieves fill the floor already.
         [SerializeField, Min(1)] private int mostInCrowd = 3;
+        // The most while a BigGroup plays (7 to 8 players, Balance Note v5): fewer still, to give the floor back.
+        [SerializeField, Min(1)] private int mostInBigGroup = 2;
         // How long each strolls about once on the floor before it walks off (random in the range).
         [SerializeField] private Vector2 staySeconds = new Vector2(10f, 15f);
         // The scuffle played when one is grabbed by mistake.
@@ -122,7 +124,17 @@ namespace BountyHunter.Thieves
         // A big group is playing (BountyRounds says so as each stage starts).
         public bool Crowded { get; set; }
 
-        private int MostOut => Crowded ? Mathf.Min(mostInCrowd, mostOnFloor) : mostOnFloor;
+        // A bigger group still (BountyRounds says so as each stage starts).
+        public bool BigGroup { get; set; }
+
+        private int MostOut
+        {
+            get
+            {
+                if (BigGroup) return Mathf.Min(mostInBigGroup, mostOnFloor);
+                return Crowded ? Mathf.Min(mostInCrowd, mostOnFloor) : mostOnFloor;
+            }
+        }
 
         // Starts the passers-by coming and going; later calls do nothing until Clear.
         public void Begin()

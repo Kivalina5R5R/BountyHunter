@@ -14,6 +14,7 @@ namespace BountyHunter.Thieves.EditorTools
     {
         private const string CctvKey = "BountyHunter.PlayTimes.Cctv40.v2";
         private const string BalanceV4Key = "BountyHunter.Balance.v4";
+        private const string BalanceV5Key = "BountyHunter.Balance.v5";
         private const string ShadowSizeKey = "BountyHunter.HelicopterShadow.Size.v2";
 
 
@@ -43,6 +44,12 @@ namespace BountyHunter.Thieves.EditorTools
             {
                 MoveToBalanceV4();
                 EditorPrefs.SetBool(BalanceV4Key, true);
+            }
+
+            if (!EditorPrefs.GetBool(BalanceV5Key, false))
+            {
+                MoveToBalanceV5();
+                EditorPrefs.SetBool(BalanceV5Key, true);
             }
 
             var chase = Object.FindFirstObjectByType<BossChase>(FindObjectsInactive.Include);
@@ -92,6 +99,60 @@ namespace BountyHunter.Thieves.EditorTools
 
             EditorSceneManager.MarkSceneDirty(((Component)scene).gameObject.scene);
             Debug.Log("[PlayTimeUpdate] Balance v4: stages of 90 s, 2 to 6 thieves; save the scene to keep it.");
+        }
+
+        // Balance Note v5 (up to 8 players): seven posters for eight players' thieves, one light switch
+        // still enough with eight, and the switches picked from the floor's four corners.
+        private static void MoveToBalanceV5()
+        {
+            bool changed = false;
+            Object scene = null;
+            var board = Object.FindFirstObjectByType<WantedBoard>(FindObjectsInactive.Include);
+            if (board != null && Move(board, ("mostShown", new[] { 6f }, 7f)))
+            {
+                changed = true;
+                scene = board;
+            }
+
+            var vault = Object.FindFirstObjectByType<BossVault>(FindObjectsInactive.Include);
+            if (vault != null && MoveSwitches(vault))
+            {
+                changed = true;
+                scene = vault;
+            }
+
+            if (!changed) return;
+
+            EditorSceneManager.MarkSceneDirty(((Component)scene).gameObject.scene);
+            Debug.Log("[PlayTimeUpdate] Balance v5: up to 7 posters, light switches at 2 of the 4 corners, one switch enough up to 8 players; save the scene to keep it.");
+        }
+
+        // The vault's two fixed switch corners become all four, and both switches are no longer
+        // needed from 7 players on.
+        private static bool MoveSwitches(Object vault)
+        {
+            var serialized = new SerializedObject(vault);
+            bool changed = false;
+            SerializedProperty both = serialized.FindProperty("blackoutSettings.bothSwitchesFromPlayers");
+            if (both != null && both.intValue == 7)
+            {
+                both.intValue = 9;
+                changed = true;
+            }
+
+            SerializedProperty spots = serialized.FindProperty("blackoutSettings.switchSpots");
+            if (spots != null && spots.isArray && spots.arraySize == 2
+                && spots.GetArrayElementAtIndex(0).vector2Value == new Vector2(-4.6f, -1.75f)
+                && spots.GetArrayElementAtIndex(1).vector2Value == new Vector2(4.6f, 1.75f))
+            {
+                spots.arraySize = 4;
+                spots.GetArrayElementAtIndex(2).vector2Value = new Vector2(-4.6f, 1.75f);
+                spots.GetArrayElementAtIndex(3).vector2Value = new Vector2(4.6f, -1.75f);
+                changed = true;
+            }
+
+            if (changed) serialized.ApplyModifiedPropertiesWithoutUndo();
+            return changed;
         }
 
         // Every entry of a list of numbers still at was becomes now; true when any did.

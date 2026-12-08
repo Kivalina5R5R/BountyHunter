@@ -77,6 +77,8 @@ namespace BountyHunter.Thieves
         [SerializeField] private Vector2 standSpot = new Vector2(16f, 21.125824f);
         // Clap beside the board, for 2nd place, 3rd place and so on in that order.
         [SerializeField] private Animator[] clappers;
+        // Only the best this many places are shown (rows and clappers); the rest stay hidden.
+        [SerializeField, Min(1)] private int placesShown = 3;
         [SerializeField] private string rankFormat = "NO. {0}";
         [SerializeField] private string scoreFormat = "{0}";
         // Draws a customer's name with Thai letters on a row (a row shows the player's name from the
@@ -153,17 +155,18 @@ namespace BountyHunter.Thieves
             gameObject.SetActive(true);
             RememberRests();
 
+            int shown = Mathf.Min(standings.Count, placesShown);
             for (int i = 0; i < Count(rows); i++)
             {
-                bool used = i < standings.Count;
+                bool used = i < shown;
                 if (rows[i].Root != null) rows[i].Root.SetActive(used);
                 if (used) FillRow(rows[i], i + 1, standings[i]);
             }
 
-            Cast(winner, standings.Count > 0 ? standings[0].Character : null, DanceState, true);
+            Cast(winner, shown > 0 ? standings[0].Character : null, DanceState, true);
             for (int i = 0; i < Count(clappers); i++)
             {
-                Cast(clappers[i], i + 1 < standings.Count ? standings[i + 1].Character : null, ClapState, false);
+                Cast(clappers[i], i + 1 < shown ? standings[i + 1].Character : null, ClapState, false);
             }
 
             StopAllCoroutines();

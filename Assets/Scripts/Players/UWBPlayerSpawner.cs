@@ -24,7 +24,7 @@ namespace Fortal.Players
     // Inspector) adds a player the same way.
     public sealed class UWBPlayerSpawner : MonoBehaviour
     {
-        public const int MaximumPlayers = 6;
+        public const int MaximumPlayers = 8;
 
         [Header("Player Template")]
         [Tooltip("Player prefab with UWBPlayerController, Rigidbody and SphereCollider.")]
@@ -47,11 +47,13 @@ namespace Fortal.Players
             new Vector2(1.1f, -1.65f),
             new Vector2(3.3f, -1.65f),
             new Vector2(-4.4f, -1.65f),
-            new Vector2(4.4f, -1.65f)
+            new Vector2(4.4f, -1.65f),
+            new Vector2(-2.2f, -1.65f),
+            new Vector2(2.2f, -1.65f)
         };
 
         [Header("Simulation")]
-        [Tooltip("Number of simulated players (1-6). Applies to standalone Simulation only.")]
+        [Tooltip("Number of simulated players (1-8). Applies to standalone Simulation only.")]
         [SerializeField, Range(1, MaximumPlayers)] private int simulationPlayerCount = MaximumPlayers;
 
         [Header("Launcher Players")]

@@ -63,8 +63,10 @@ namespace BountyHunter.Thieves
             return bins[index].transform.position;
         }
 
-        // Puts the layout on the floor and brings the bins in one after another.
-        public void Show()
+        // Puts the layout on the floor and brings the bins in one after another; when the layout's bins
+        // stand closer than leastSpacing (metres, centre to centre; 0 for as laid out), they are spread
+        // out evenly about their middle to that.
+        public void Show(float leastSpacing = 0f)
         {
             Hide();
             if (layoutPrefab == null)
@@ -76,12 +78,42 @@ namespace BountyHunter.Thieves
             root = Instantiate(layoutPrefab, transform, false).transform;
             root.name = "CCTV Floor";
             root.GetComponentsInChildren(true, bins);
+            SpreadTo(leastSpacing);
             for (int i = 0; i < bins.Count; i++)
             {
                 CctvBinView view = bins[i];
                 view.Show();
                 StartCoroutine(Pop(view.Figure, view.Figure.localScale, i * entranceStagger));
             }
+        }
+
+        // Scales the bins' spots out from their middle until the closest two are spacing apart.
+        private void SpreadTo(float spacing)
+        {
+            if (spacing <= 0f || bins.Count < 2) return;
+
+            Vector3 middle = Vector3.zero;
+            foreach (CctvBinView view in bins) middle += view.transform.localPosition;
+            middle /= bins.Count;
+
+            float closest = float.MaxValue;
+            for (int a = 0; a < bins.Count; a++)
+            {
+                for (int b = a + 1; b < bins.Count; b++)
+                    closest = Mathf.Min(closest, Vector3.Distance(bins[a].transform.position, bins[b].transform.position));
+            }
+
+            if (closest <= 0f || closest >= spacing) return;
+
+            float stretch = spacing / closest;
+            foreach (CctvBinView view in bins)
+            {
+                Vector3 local = view.transform.localPosition;
+                Vector3 spread = middle + (local - middle) * stretch;
+                view.transform.localPosition = new Vector3(spread.x, local.y, spread.z);
+            }
+
+            Debug.Log($"[CctvFloor] Bins spread from {closest:0.00} m to {spacing:0.00} m apart", this);
         }
 
         public void Hide()
