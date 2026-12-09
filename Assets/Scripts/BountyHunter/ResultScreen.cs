@@ -77,7 +77,7 @@ namespace BountyHunter.Thieves
         [SerializeField] private Vector2 standSpot = new Vector2(16f, 21.125824f);
         // Clap beside the board, for 2nd place, 3rd place and so on in that order.
         [SerializeField] private Animator[] clappers;
-        // Only the best this many places are shown (rows and clappers); the rest stay hidden.
+        // Only the best this many places get a dog (winner and clappers); every player still gets a row.
         [SerializeField, Min(1)] private int placesShown = 3;
         [SerializeField] private string rankFormat = "NO. {0}";
         [SerializeField] private string scoreFormat = "{0}";
@@ -155,10 +155,11 @@ namespace BountyHunter.Thieves
             gameObject.SetActive(true);
             RememberRests();
 
+            // Every player gets a score row; only the dogs are limited to placesShown.
             int shown = Mathf.Min(standings.Count, placesShown);
             for (int i = 0; i < Count(rows); i++)
             {
-                bool used = i < shown;
+                bool used = i < standings.Count;
                 if (rows[i].Root != null) rows[i].Root.SetActive(used);
                 if (used) FillRow(rows[i], i + 1, standings[i]);
             }

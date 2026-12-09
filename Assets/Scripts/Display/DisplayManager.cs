@@ -114,20 +114,25 @@ namespace Fortal.Displays
                     $"workArea={layout[i].workArea}", this);
             }
 
-            // Unity reopens on the monitor it last used (or the Windows main display), so bring the main
-            // window to the startup monitor, or to the floor when there is none, every launch.
-            int floorMonitor = FindFloorMonitor(layout);
-            int startupMonitor = useStartupMonitor ? FindStartupMonitor(layout, floorMonitor) : -1;
-            // Unity numbers its displays once, when the game opens, and moving the main window later
-            // does not renumber them. When the game opened on the floor (the Windows main display), the
-            // floor is Unity display 0 and no other display can draw it, so the floor stays the main
-            // window. Make the 1920x1080 monitor the Windows main display so the game opens there instead.
+            // Unity numbers its displays once, when the game opens: display 0 is the monitor it opened on,
+            // and moving the main window later does not renumber them. So the startup screen can only be
+            // the monitor the game opened on (the Windows main display), and that monitor is never the
+            // floor, even when the floor monitor has the same shape.
+            int openedOn = FindMonitor(layout, Screen.mainWindowDisplayInfo);
+            int startupMonitor = useStartupMonitor && openedOn >= 0 && IsStartupShaped(layout[openedOn]) ? openedOn : -1;
+            int floorMonitor = FindFloorMonitor(layout, startupMonitor);
             int floorOutput = floorMonitor >= 0 ? FindOutputBySize(layout[floorMonitor]) : -1;
+            if (useStartupMonitor && startupMonitor < 0)
+            {
+                Debug.LogWarning("[DisplayManager] The game did not open on a 1920x1080 monitor, so the floor is " +
+                    "the main window. Set the 1920x1080 monitor as the Windows main display to open on it.", this);
+            }
             if (startupMonitor >= 0 && floorOutput < 1)
             {
-                Debug.LogWarning("[DisplayManager] The game opened on the floor monitor, so the floor stays the " +
-                    "main window. Set the 1920x1080 monitor as the Windows main display to open on it.", this);
+                Debug.LogWarning("[DisplayManager] No other output matches the floor monitor, so the floor stays " +
+                    "the main window.", this);
                 startupMonitor = -1;
+                floorMonitor = FindFloorMonitor(layout, -1);
             }
             bool floorIsMain = startupMonitor < 0;
             int mainMonitor = floorIsMain ? floorMonitor : startupMonitor;
@@ -183,23 +188,23 @@ namespace Fortal.Displays
                 FullScreenMode.FullScreenWindow, TargetRefreshRate);
         }
 
-        // Only a monitor shaped like the startup resolution counts, never the floor's.
-        private int FindStartupMonitor(List<DisplayInfo> layout, int floorMonitor)
+        // True when the monitor is shaped like the startup resolution.
+        private bool IsStartupShaped(DisplayInfo monitor)
         {
-            if (startupDisplayResolution.x <= 0 || startupDisplayResolution.y <= 0) return -1;
+            if (startupDisplayResolution.x <= 0 || startupDisplayResolution.y <= 0) return false;
+            if (monitor.width <= 0 || monitor.height <= 0) return false;
             float wanted = (float)startupDisplayResolution.x / startupDisplayResolution.y;
-            int best = -1;
-            float bestScore = float.MaxValue;
+            return Mathf.Abs((float)monitor.width / monitor.height - wanted) <= StartupAspectTolerance;
+        }
+
+        // The layout entry for this monitor, or -1.
+        private static int FindMonitor(List<DisplayInfo> layout, DisplayInfo monitor)
+        {
             for (int i = 0; i < layout.Count; i++)
             {
-                if (i == floorMonitor || layout[i].width <= 0 || layout[i].height <= 0) continue;
-                if (Mathf.Abs((float)layout[i].width / layout[i].height - wanted) > StartupAspectTolerance) continue;
-                float score = MatchScore(layout[i].width, layout[i].height, startupDisplayResolution);
-                if (score >= bestScore) continue;
-                bestScore = score;
-                best = i;
+                if (layout[i].Equals(monitor)) return i;
             }
-            return best;
+            return -1;
         }
 
         // The startup screen shows only its background and the admin menu; nothing in the scene is
@@ -234,12 +239,14 @@ namespace Fortal.Displays
         }
 
         // By name when floorMonitorName is set, otherwise the monitor shaped most like the floor.
-        private int FindFloorMonitor(List<DisplayInfo> layout)
+        // The excluded monitor (the startup screen, or -1 for none) is never picked.
+        private int FindFloorMonitor(List<DisplayInfo> layout, int excluded)
         {
             if (!string.IsNullOrWhiteSpace(floorMonitorName))
             {
                 for (int i = 0; i < layout.Count; i++)
                 {
+                    if (i == excluded) continue;
                     if (layout[i].name != null &&
                         layout[i].name.IndexOf(floorMonitorName.Trim(), System.StringComparison.OrdinalIgnoreCase) >= 0)
                     {
@@ -253,6 +260,7 @@ namespace Fortal.Displays
             float bestScore = float.MaxValue;
             for (int i = 0; i < layout.Count; i++)
             {
+                if (i == excluded) continue;
                 float score = MatchScore(layout[i].width, layout[i].height, floorDisplayResolution);
                 if (score < bestScore)
                 {
